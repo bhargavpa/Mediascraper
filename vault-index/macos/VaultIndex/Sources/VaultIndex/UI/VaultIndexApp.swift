@@ -23,13 +23,15 @@ struct RootView: View {
     var body: some View {
         ZStack {
             Theme.canvasGradient.ignoresSafeArea()
-            // Ambient accent glow blobs for depth
+            // Ambient accent glow blobs for depth (decorative — must not block clicks)
             RadialGradient(colors: [Theme.accent.opacity(0.18), .clear], center: .topLeading, startRadius: 2, endRadius: 520)
                 .ignoresSafeArea()
                 .blendMode(.screen)
+                .allowsHitTesting(false)
             RadialGradient(colors: [Theme.sky.opacity(0.10), .clear], center: .bottomTrailing, startRadius: 2, endRadius: 600)
                 .ignoresSafeArea()
                 .blendMode(.screen)
+                .allowsHitTesting(false)
 
             HStack(spacing: 0) {
                 SidebarView()

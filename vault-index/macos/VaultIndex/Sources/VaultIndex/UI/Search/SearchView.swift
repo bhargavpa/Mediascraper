@@ -2,6 +2,7 @@ import SwiftUI
 
 struct SearchView: View {
     @EnvironmentObject var vm: VaultViewModel
+    @FocusState private var searchFocused: Bool
 
     var body: some View {
         VStack(spacing: 0) {
@@ -24,6 +25,7 @@ struct SearchView: View {
                     .textFieldStyle(.plain)
                     .font(.system(size: 15))
                     .foregroundStyle(Theme.textPrimary)
+                    .focused($searchFocused)
                     .onSubmit { vm.runSearch() }
                 if !vm.query.isEmpty {
                     Button { vm.query = "" } label: {
@@ -35,6 +37,8 @@ struct SearchView: View {
             }
             .padding(.horizontal, 16).padding(.vertical, 12)
             .glassPanel(cornerRadius: 16, strong: true)
+            .contentShape(Rectangle())
+            .onTapGesture { searchFocused = true }
 
             HStack(spacing: 10) {
                 ForEach(MediaScope.allCases) { s in
