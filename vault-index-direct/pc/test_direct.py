@@ -97,6 +97,28 @@ class ResolverAndServerTests(unittest.TestCase):
         self.assertIn("4K UHD", entry.badges)
         self.assertIn("TrueHD", entry.badges)
 
+    def test_ssrf_guard_blocks_private_and_allows_public(self) -> None:
+        # Private / loopback / metadata targets must be blocked.
+        self.assertFalse(res.is_safe_public_url("http://127.0.0.1/x"))
+        self.assertFalse(res.is_safe_public_url("http://169.254.169.254/latest/meta-data"))
+        self.assertFalse(res.is_safe_public_url("http://192.168.1.10/file.mkv"))
+        self.assertFalse(res.is_safe_public_url("http://10.0.0.5/file.mp4"))
+        self.assertFalse(res.is_safe_public_url("http://localhost:8780/x"))
+        self.assertFalse(res.is_safe_public_url("file:///etc/passwd"))
+        # Genuine public media hosts must be allowed.
+        self.assertTrue(res.is_safe_public_url("https://pixeldrain.com/api/file/abc"))
+
+    def test_public_web_site_query_covers_hosts(self) -> None:
+        q = res._build_host_site_query("the matrix 1080p", "all")
+        for needle in ("pixeldrain.com", "drive.google.com", "mediafire.com", "gofile.io"):
+            self.assertIn(needle, q)
+        self.assertIn("the matrix 1080p", q)
+        # A named host filter narrows the site scope correctly.
+        self.assertIn("site:pixeldrain.com", res._build_host_site_query("x", "pixeldrain"))
+        # The zero-config discovery entry points exist and are callable.
+        self.assertTrue(callable(res._search_public_web))
+        self.assertTrue(callable(res._ddg_discover))
+
     def test_live_http_server_search_mediainfo_and_proxy(self) -> None:
         httpd = http.server.ThreadingHTTPServer(("127.0.0.1", 0), srv.VaultDirectHandler)
         port = httpd.server_address[1]

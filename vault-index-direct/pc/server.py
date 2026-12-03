@@ -18,7 +18,7 @@ import urllib.request
 import webbrowser
 
 from mediainfo_probe import USER_AGENT
-from resolvers import REGISTRY, mine_or_search, probe_entry_mediainfo
+from resolvers import REGISTRY, is_safe_public_url, mine_or_search, probe_entry_mediainfo
 
 ROOT = Path(__file__).resolve().parent
 PLAYLISTS_DIR = ROOT / "playlists"
@@ -306,6 +306,18 @@ class VaultDirectHandler(http.server.SimpleHTTPRequestHandler):
         if incoming_range:
             req_hdrs["Range"] = incoming_range
 
+        # SSRF guard: never let the proxy fetch a private / loopback / link-local
+        # target even if a crafted entry somehow reached the registry.
+        if not is_safe_public_url(entry.direct_url):
+            msg = b"Blocked: upstream target is not a permitted public host."
+            self.send_response(403)
+            self.send_header("Content-Type", "text/plain; charset=utf-8")
+            self.send_header("Content-Length", str(len(msg)))
+            self.end_headers()
+            if not head_only:
+                self.wfile.write(msg)
+            return
+
         ctx = ssl.create_default_context()
         req = urllib.request.Request(entry.direct_url, headers=req_hdrs, method="HEAD" if head_only else "GET")
         try:
@@ -343,8 +355,10 @@ class VaultDirectHandler(http.server.SimpleHTTPRequestHandler):
             self.end_headers()
             if not head_only:
                 self.wfile.write(err)
-        except Exception as e:
-            err = f"Proxy error: {e}".encode("utf-8")
+        except Exception:
+            # Generic message only — do not leak upstream URL or exception
+            # internals to the client.
+            err = b"Proxy error contacting upstream host."
             self.send_response(502)
             self.send_header("Content-Type", "text/plain; charset=utf-8")
             self.send_header("Content-Length", str(len(err)))

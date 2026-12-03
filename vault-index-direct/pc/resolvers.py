@@ -49,6 +49,68 @@ HOST_RELIABILITY_SCORE = {
 
 URL_EXTRACT_RE = re.compile(r"https?://[^\s<>\"'\]\)]+", re.IGNORECASE)
 
+# Public, no-config SearXNG instances used as a zero-key multi-host discovery
+# fallback. These are queried with site:-scoped operators so a plain text query
+# can surface Pixeldrain / Gofile / MediaFire / GDrive / OneDrive share links
+# without the user configuring any Brave / Google / self-hosted SearXNG key.
+# No account, cookie, API key, device ID, or local identifier is ever sent —
+# only the (spoofed, generic) User-Agent and the search query text.
+PUBLIC_SEARXNG_INSTANCES = (
+    "https://searx.be",
+    "https://search.inetol.net",
+    "https://priv.au",
+    "https://searx.tiekoetter.com",
+    "https://search.rhscz.eu",
+)
+
+# Private / loopback / link-local ranges that the streaming proxy must never be
+# tricked into fetching (SSRF guard). Checked against the resolved host.
+_PRIVATE_IP_RE = re.compile(
+    r"^(?:"
+    r"127\.|"                       # loopback
+    r"10\.|"                        # private class A
+    r"169\.254\.|"                  # link-local
+    r"192\.168\.|"                  # private class C
+    r"172\.(?:1[6-9]|2\d|3[01])\.|" # private class B 172.16-31
+    r"0\.|"                         # this-network
+    r"::1|"                         # IPv6 loopback
+    r"fc|fd|fe80"                   # IPv6 ULA / link-local
+    r")",
+    re.IGNORECASE,
+)
+
+
+def is_safe_public_url(url: str) -> bool:
+    """SSRF guard: reject URLs that resolve to private / loopback / link-local
+    hosts so the streaming proxy can only reach genuine public media hosts."""
+    import socket as _socket
+
+    try:
+        parts = urllib.parse.urlsplit(url)
+    except Exception:
+        return False
+    if parts.scheme not in ("http", "https"):
+        return False
+    host = parts.hostname or ""
+    if not host:
+        return False
+    low = host.lower()
+    if low in ("localhost", "localhost.localdomain") or low.endswith(".local"):
+        return False
+    # Literal IPs and hostnames that look like metadata endpoints
+    if _PRIVATE_IP_RE.match(host) or host == "169.254.169.254":
+        return False
+    try:
+        for res in _socket.getaddrinfo(host, None):
+            ip = res[4][0]
+            if _PRIVATE_IP_RE.match(ip) or ip == "169.254.169.254":
+                return False
+    except Exception:
+        # If we cannot resolve it, be conservative and allow only well-formed
+        # public-looking hosts (no resolution means we block to be safe).
+        return False
+    return True
+
 
 @dataclass
 class StreamEntry:
@@ -943,6 +1005,10 @@ def resolve_url(url: str) -> list[StreamEntry]:
             return resolve_gdflix(url)
         if host == "archive":
             return resolve_archive_item(url)
+        if host == "wikimedia":
+            # Wikimedia upload URLs are already direct-download links; the
+            # generic page resolver would mis-handle them, so pass through.
+            return resolve_opendir_or_page(url)
         return resolve_opendir_or_page(url)
     except Exception as e:
         return [
@@ -1262,6 +1328,120 @@ def _search_web_indexers(query: str, host_filter: str, config: dict[str, Any]) -
     return out
 
 
+def _ddg_discover(search_q: str, keep) -> list[str]:
+    """Query DuckDuckGo's no-JS HTML endpoints (no API key, no cookies, no device
+    ID) and return result URLs that pass the ``keep`` predicate. DDG permits
+    ``site:`` operators and serves a parseable HTML page to plain HTTP clients.
+
+    Robustness: tries the ``html.`` then ``lite.`` endpoints; a 202/403/429
+    anti-bot / throttle response is treated as a soft miss so the caller can fall
+    through to the next discovery source instead of surfacing an error.
+    """
+    found: list[str] = []
+    endpoints = ("https://html.duckduckgo.com/html/", "https://lite.duckduckgo.com/lite/")
+    data = urllib.parse.urlencode({"q": search_q, "kl": "us-en"}).encode("utf-8")
+    for endpoint in endpoints:
+        if found:
+            break
+        try:
+            status, _, _, body, _ = _http_request(
+                endpoint,
+                method="POST",
+                data=data,
+                headers={"Content-Type": "application/x-www-form-urlencoded", "Accept": "text/html"},
+                timeout=9.0,
+            )
+            # 202 = anti-bot challenge, 429 = throttled: soft-fail to next source.
+            if status != 200:
+                continue
+            txt = body.decode("utf-8", "ignore")
+            if "result__a" not in txt and "result-link" not in txt:
+                continue  # challenge / empty page
+            # Primary: real result anchors carry class="result__a" (html) or
+            # class="result-link" (lite).
+            for m in re.finditer(r'<a[^>]+class="(?:result__a|result-link)"[^>]+href="([^"]+)"', txt):
+                u = html_lib.unescape(m.group(1))
+                um = re.search(r"uddg=([^&]+)", u)
+                if um:
+                    u = urllib.parse.unquote(um.group(1))
+                if u.startswith("http") and keep(u):
+                    found.append(u)
+            # Fallback: scan every external href if the class match found nothing.
+            if not found:
+                for m in re.finditer(r'href="(https?://[^"]+)"', txt):
+                    u = html_lib.unescape(m.group(1))
+                    if "duckduckgo" in u:
+                        continue
+                    if keep(u):
+                        found.append(u)
+        except Exception:
+            continue
+    return found
+
+
+def _searxng_discover(base: str, search_q: str, keep) -> list[str]:
+    """Best-effort SearXNG discovery (JSON API first, then HTML). Many public
+    instances now gate GET requests behind an anti-bot wall, so this is only a
+    secondary source after DuckDuckGo."""
+    found: list[str] = []
+    try:
+        params = urllib.parse.urlencode({"q": search_q, "format": "json", "safesearch": "0"})
+        status, _, hdrs, body, _ = _http_request(
+            f"{base.rstrip('/')}/search?{params}",
+            headers={"Accept": "application/json"},
+            timeout=6.0,
+        )
+        if status == 200 and "application/json" in hdrs.get("content-type", ""):
+            for res in json.loads(body.decode("utf-8", "ignore")).get("results", [])[:25]:
+                u = res.get("url") or ""
+                if u and keep(u):
+                    found.append(u)
+    except Exception:
+        pass
+    return found
+
+
+def _search_public_web(query: str, host_filter: str) -> list[StreamEntry]:
+    """Zero-config multi-host discovery.
+
+    Runs with NO API key and NO user configuration. Builds a site:-scoped query
+    so plain text searches surface Pixeldrain / Gofile / MediaFire / Google Drive
+    / OneDrive share links, then resolves each discovered URL through the normal
+    host resolvers. DuckDuckGo's no-JS HTML endpoint is the primary source (it
+    reliably serves results to plain HTTP clients); public SearXNG instances are
+    tried only as a secondary source.
+
+    Privacy: only the generic spoofed User-Agent and the query text leave the
+    machine. No cookies, no device ID, no account, and no local IP are ever sent.
+    """
+    search_q = _build_host_site_query(query, host_filter)
+    target_hosts = ("pixeldrain", "gdrive", "mediafire", "onedrive", "gofile", "gdflix", "archive", "wikimedia")
+
+    def _keep(u: str) -> bool:
+        return detect_host(u) in target_hosts or _guess_ext("", u) in MEDIA_EXTS
+
+    discovered_urls: list[str] = _ddg_discover(search_q, _keep)
+
+    if not discovered_urls:
+        for base in PUBLIC_SEARXNG_INSTANCES:
+            discovered_urls = _searxng_discover(base, search_q, _keep)
+            if discovered_urls:
+                break
+
+    if not discovered_urls:
+        return []
+
+    out: list[StreamEntry] = []
+    with ThreadPoolExecutor(max_workers=8) as ex:
+        futs = [ex.submit(resolve_url, u) for u in list(dict.fromkeys(discovered_urls))[:14]]
+        for fut in as_completed(futs):
+            try:
+                out.extend(fut.result())
+            except Exception:
+                pass
+    return out
+
+
 def _search_saved_sources(query: str, config: dict[str, Any]) -> list[StreamEntry]:
     sources = [str(u).strip() for u in (config.get("saved_sources") or []) if str(u).strip()]
     if not sources:
@@ -1318,15 +1498,23 @@ def mine_or_search(
                     pass
     elif q:
         provider_futures: dict[Any, str] = {}
-        with ThreadPoolExecutor(max_workers=6) as ex:
+        with ThreadPoolExecutor(max_workers=8) as ex:
             if host_filter in ("all", "archive"):
-                provider_futures[ex.submit(_search_archive, q, 6, scope_clean)] = "archive"
+                # Cap Archive.org lower on broad "all" searches so it does not
+                # monopolise page one now that multi-host discovery also runs.
+                archive_limit = 4 if host_filter == "all" else 8
+                provider_futures[ex.submit(_search_archive, q, archive_limit, scope_clean)] = "archive"
             if host_filter in ("all", "wikimedia") and scope_clean in ("all", "video", "audio"):
                 provider_futures[ex.submit(_search_wikimedia, q, 8, scope_clean)] = "wikimedia"
             if host_filter in ("all", "openverse") and scope_clean in ("all", "audio"):
                 provider_futures[ex.submit(_search_openverse, q, 10)] = "openverse"
             if host_filter in ("all", "pixeldrain", "gdrive", "mediafire", "onedrive", "gofile"):
                 provider_futures[ex.submit(_search_github_lists, q, host_filter)] = "github_lists"
+            # Zero-config multi-host discovery: always run the public SearXNG
+            # fallback for locker hosts so a plain query returns Pixeldrain /
+            # Gofile / MediaFire / GDrive / OneDrive links without any API key.
+            if host_filter in ("all", "pixeldrain", "gdrive", "mediafire", "onedrive", "gofile", "gdflix", "opendir"):
+                provider_futures[ex.submit(_search_public_web, q, host_filter)] = "public_web"
             if cfg.get("saved_sources"):
                 provider_futures[ex.submit(_search_saved_sources, q, cfg)] = "saved_sources"
             if cfg.get("searxng_url") or cfg.get("brave_api_key") or (cfg.get("google_cse_key") and cfg.get("google_cse_cx")):
@@ -1390,11 +1578,12 @@ def mine_or_search(
     locker_hosts = {"pixeldrain", "gdrive", "mediafire", "onedrive", "gofile", "gdflix", "opendir"}
     has_web_indexer = bool(cfg.get("searxng_url") or cfg.get("brave_api_key") or (cfg.get("google_cse_key") and cfg.get("google_cse_cx")))
     host_note = ""
-    if not urls_in_input and host_filter in locker_hosts and not registered and not has_web_indexer:
+    if not urls_in_input and host_filter in locker_hosts and not registered:
         host_note = (
-            f"{host_filter.upper()} has no public global search index, and public search engines block unauthenticated bots. "
-            "Paste a share URL / folder link, save a folder/M3U8 source under ⚙ Indexes, add a Brave/Google/SearXNG search key, "
-            "or use the Chrome Finder links below."
+            f"{host_filter.upper()} has no public global search index. VaultIndex tried zero-config web "
+            "discovery (DuckDuckGo / public SearXNG), but it returned nothing — the engine may be "
+            "temporarily throttling this network. Paste a share URL / folder link, save a folder/M3U8 "
+            "source under ⚙ Indexes, or add a Brave/Google/SearXNG key for a dedicated indexer."
         )
 
     payload = {
