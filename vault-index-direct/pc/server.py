@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import http.server
 import json
+import os
 from pathlib import Path
 import re
 import socket
@@ -130,6 +131,17 @@ class VaultDirectHandler(http.server.SimpleHTTPRequestHandler):
         parsed = urllib.parse.urlsplit(self.path)
         path_only = urllib.parse.unquote(parsed.path)
         qs = urllib.parse.parse_qs(parsed.query)
+
+        if path_only in ("/", "/index.html"):
+            index_file = ROOT / "index.html"
+            if index_file.exists():
+                body = index_file.read_bytes()
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+                return
 
         if path_only == "/api/health":
             self._send_json(
@@ -355,7 +367,7 @@ def main() -> None:
     VaultDirectHandler.server_port = args.port
     VaultDirectHandler.lan_ip = lan_ip
 
-    http.server.ThreadingHTTPServer.allow_reuse_address = True
+    http.server.ThreadingHTTPServer.allow_reuse_address = os.name != "nt"
     server = http.server.ThreadingHTTPServer((bind_host, args.port), VaultDirectHandler)
     server.daemon_threads = True
     local_url = f"http://127.0.0.1:{args.port}/"
