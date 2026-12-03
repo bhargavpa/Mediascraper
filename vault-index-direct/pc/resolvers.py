@@ -24,6 +24,7 @@ USER_AGENT = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
     "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
 )
+UA_API = "VaultIndexDirect/1.0 (https://github.com/bhargavpa/Mediascraper; media-search)"
 
 VIDEO_EXTS = {".mkv", ".mp4", ".m4v", ".webm", ".avi", ".mov", ".ts", ".m2ts", ".mpg", ".mpeg", ".ogv", ".flv"}
 AUDIO_EXTS = {".flac", ".mp3", ".m4a", ".aac", ".ogg", ".opus", ".wav", ".alac", ".ac3", ".eac3", ".dts", ".wma"}
@@ -34,6 +35,7 @@ HOST_RELIABILITY_SCORE = {
     "pixeldrain": 28.0,
     "archive": 26.0,
     "wikimedia": 26.0,
+    "openverse": 25.0,
     "opendir": 24.0,
     "direct": 24.0,
     "gofile": 22.0,
@@ -1030,7 +1032,11 @@ def _search_wikimedia(query: str, limit: int = 8) -> list[StreamEntry]:
             "format": "json",
         }
     )
-    _, _, _, body, _ = _http_request(f"https://commons.wikimedia.org/w/api.php?{params}", timeout=8.0)
+    _, _, _, body, _ = _http_request(
+        f"https://commons.wikimedia.org/w/api.php?{params}",
+        headers={"User-Agent": UA_API},
+        timeout=8.0,
+    )
     pages = json.loads(body.decode("utf-8", "ignore")).get("query", {}).get("pages", {})
     out: list[StreamEntry] = []
     for p in pages.values():
@@ -1060,6 +1066,52 @@ def _search_wikimedia(query: str, limit: int = 8) -> list[StreamEntry]:
     return out
 
 
+def _search_openverse(query: str, limit: int = 10) -> list[StreamEntry]:
+    params = urllib.parse.urlencode({"q": query, "page_size": limit})
+    _, _, _, body, _ = _http_request(
+        f"https://api.openverse.org/v1/audio/?{params}",
+        headers={"User-Agent": UA_API, "Accept": "application/json"},
+        timeout=8.0,
+    )
+    items = json.loads(body.decode("utf-8", "ignore")).get("results", [])
+    out: list[StreamEntry] = []
+    for item in items:
+        u = item.get("url") or ""
+        if not u:
+            continue
+        title = str(item.get("title") or "").strip() or u.rsplit("/", 1)[-1]
+        creator = str(item.get("creator") or "").strip()
+        full_title = f"{title} — {creator}" if creator and creator.lower() not in title.lower() else title
+        fname = urllib.parse.unquote(u.rsplit("/", 1)[-1].split("?", 1)[0]) or title
+        ext = _guess_ext(fname, u)
+        ftype = str(item.get("filetype") or "").lower()
+        if not ext and ftype in ("mp3", "ogg", "flac", "wav", "m4a", "opus"):
+            ext = f".{ftype}"
+        mime = f"audio/{ftype}" if ftype else ""
+        badges = _infer_badges(f"{full_title} {ftype}", ext)
+        dur_ms = item.get("duration")
+        if isinstance(dur_ms, (int, float)) and dur_ms > 0:
+            mins, secs = divmod(int(dur_ms // 1000), 60)
+            badges.append(f"{mins}:{secs:02d}")
+        out.append(
+            StreamEntry(
+                id="",
+                title=full_title,
+                filename=fname,
+                host="openverse",
+                source_url=item.get("foreign_landing_url") or u,
+                direct_url=u,
+                size_bytes=item.get("filesize"),
+                mime=mime,
+                media_type="audio",
+                ext=ext,
+                badges=badges[:7],
+                status="ready",
+            )
+        )
+    return out
+
+
 def _search_github_lists(query: str, host_filter: str) -> list[StreamEntry]:
     host_kw = {
         "pixeldrain": "pixeldrain",
@@ -1067,10 +1119,10 @@ def _search_github_lists(query: str, host_filter: str) -> list[StreamEntry]:
         "mediafire": "mediafire",
         "onedrive": "1drv.ms OR onedrive",
         "gofile": "gofile",
-    }.get(host_filter, "pixeldrain OR drive.google.com OR mediafire OR m3u8")
+    }.get(host_filter, "pixeldrain OR drive.google.com OR mediafire OR m3u8 OR mp3 OR flac")
     q = f"{query} ({host_kw})"
     u = f"https://api.github.com/search/repositories?q={urllib.parse.quote(q)}&sort=stars&per_page=4"
-    _, _, _, body, _ = _http_request(u, headers={"Accept": "application/vnd.github+json"}, timeout=8.0)
+    _, _, _, body, _ = _http_request(u, headers={"User-Agent": UA_API, "Accept": "application/vnd.github+json"}, timeout=8.0)
     repos = json.loads(body.decode("utf-8", "ignore")).get("items", [])
     extracted_urls: list[str] = []
     for r in repos[:3]:
@@ -1078,21 +1130,38 @@ def _search_github_lists(query: str, host_filter: str) -> list[StreamEntry]:
         branch = r.get("default_branch", "main")
         if not full_name:
             continue
+        candidate_files = ["README.md"]
         try:
-            _, _, _, readme, _ = _http_request(
-                f"https://raw.githubusercontent.com/{full_name}/{branch}/README.md",
+            _, _, _, tree_body, _ = _http_request(
+                f"https://api.github.com/repos/{full_name}/git/trees/{branch}",
+                headers={"User-Agent": UA_API, "Accept": "application/vnd.github+json"},
                 timeout=6.0,
-                max_bytes=200_000,
             )
-            txt = readme.decode("utf-8", "ignore")
-            for candidate in URL_EXTRACT_RE.findall(txt):
-                if detect_host(candidate) in ("pixeldrain", "gdrive", "mediafire", "onedrive", "gofile"):
-                    extracted_urls.append(candidate)
+            tree = json.loads(tree_body.decode("utf-8", "ignore")).get("tree", [])
+            for node in tree:
+                p = str(node.get("path", ""))
+                if node.get("type") == "blob" and p.lower().endswith((".m3u", ".m3u8", ".md", ".txt")):
+                    if p not in candidate_files:
+                        candidate_files.append(p)
         except Exception:
             pass
+        for fname in candidate_files[:4]:
+            try:
+                _, _, _, raw, _ = _http_request(
+                    f"https://raw.githubusercontent.com/{full_name}/{branch}/{urllib.parse.quote(fname)}",
+                    headers={"User-Agent": UA_API},
+                    timeout=6.0,
+                    max_bytes=200_000,
+                )
+                txt = raw.decode("utf-8", "ignore")
+                for candidate in URL_EXTRACT_RE.findall(txt):
+                    if detect_host(candidate) in ("pixeldrain", "gdrive", "mediafire", "onedrive", "gofile") or _guess_ext("", candidate) in MEDIA_EXTS:
+                        extracted_urls.append(candidate)
+            except Exception:
+                pass
     out: list[StreamEntry] = []
     with ThreadPoolExecutor(max_workers=6) as ex:
-        futs = [ex.submit(resolve_url, link) for link in list(dict.fromkeys(extracted_urls))[:8]]
+        futs = [ex.submit(resolve_url, link) for link in list(dict.fromkeys(extracted_urls))[:10]]
         for fut in as_completed(futs):
             try:
                 out.extend(fut.result())
@@ -1101,24 +1170,125 @@ def _search_github_lists(query: str, host_filter: str) -> list[StreamEntry]:
     return out
 
 
+def _build_host_site_query(query: str, host_filter: str) -> str:
+    site_map = {
+        "pixeldrain": "site:pixeldrain.com",
+        "gdrive": "site:drive.google.com",
+        "mediafire": "site:mediafire.com",
+        "onedrive": "site:1drv.ms OR site:onedrive.live.com",
+        "gofile": "site:gofile.io",
+        "gdflix": "site:gdflix",
+        "opendir": 'intitle:"index of" (mkv OR mp4 OR flac OR mp3)',
+    }
+    prefix = site_map.get(host_filter, "(site:pixeldrain.com OR site:drive.google.com OR site:mediafire.com OR site:1drv.ms OR site:gofile.io)")
+    return f"{prefix} {query}"
+
+
+def _search_web_indexers(query: str, host_filter: str, config: dict[str, Any]) -> list[StreamEntry]:
+    search_q = _build_host_site_query(query, host_filter)
+    discovered_urls: list[str] = []
+
+    searx_url = str(config.get("searxng_url") or "").strip().rstrip("/")
+    if searx_url:
+        try:
+            u = f"{searx_url}/search?q={urllib.parse.quote(search_q)}&format=json"
+            _, _, _, body, _ = _http_request(u, headers={"User-Agent": UA_API, "Accept": "application/json"}, timeout=8.0)
+            for res in json.loads(body.decode("utf-8", "ignore")).get("results", [])[:12]:
+                if res.get("url"):
+                    discovered_urls.append(res["url"])
+        except Exception:
+            pass
+
+    brave_key = str(config.get("brave_api_key") or "").strip()
+    if brave_key:
+        try:
+            u = f"https://api.search.brave.com/res/v1/web/search?q={urllib.parse.quote(search_q)}&count=12"
+            _, _, _, body, _ = _http_request(
+                u,
+                headers={"Accept": "application/json", "X-Subscription-Token": brave_key},
+                timeout=8.0,
+            )
+            for res in json.loads(body.decode("utf-8", "ignore")).get("web", {}).get("results", []):
+                if res.get("url"):
+                    discovered_urls.append(res["url"])
+        except Exception:
+            pass
+
+    gcse_key = str(config.get("google_cse_key") or "").strip()
+    gcse_cx = str(config.get("google_cse_cx") or "").strip()
+    if gcse_key and gcse_cx:
+        try:
+            params = urllib.parse.urlencode({"key": gcse_key, "cx": gcse_cx, "q": search_q, "num": 10})
+            _, _, _, body, _ = _http_request(
+                f"https://www.googleapis.com/customsearch/v1?{params}",
+                headers={"Accept": "application/json"},
+                timeout=8.0,
+            )
+            for res in json.loads(body.decode("utf-8", "ignore")).get("items", []):
+                if res.get("link"):
+                    discovered_urls.append(res["link"])
+        except Exception:
+            pass
+
+    if not discovered_urls:
+        return []
+
+    out: list[StreamEntry] = []
+    with ThreadPoolExecutor(max_workers=8) as ex:
+        futs = [ex.submit(resolve_url, u) for u in list(dict.fromkeys(discovered_urls))[:12]]
+        for fut in as_completed(futs):
+            try:
+                out.extend(fut.result())
+            except Exception:
+                pass
+    return out
+
+
+def _search_saved_sources(query: str, config: dict[str, Any]) -> list[StreamEntry]:
+    sources = [str(u).strip() for u in (config.get("saved_sources") or []) if str(u).strip()]
+    if not sources:
+        return []
+    tokens = [t for t in re.split(r"[^a-z0-9]+", query.lower()) if len(t) >= 2]
+    all_entries: list[StreamEntry] = []
+    for src in sources[:10]:
+        cached = REGISTRY.get_search(f"SAVED_SRC|{src}", ttl_sec=600.0)
+        if cached and "entries" in cached:
+            all_entries.extend(cached["entries"])
+            continue
+        resolved = resolve_url(src)
+        REGISTRY.put_search(f"SAVED_SRC|{src}", {"entries": resolved})
+        all_entries.extend(resolved)
+    if not tokens:
+        return all_entries
+    matched: list[StreamEntry] = []
+    for e in all_entries:
+        hay = f"{e.title} {e.filename} {e.direct_url}".lower()
+        if any(t in hay for t in tokens):
+            matched.append(e)
+    return matched
+
+
 def mine_or_search(
     raw_query: str,
     host_filter: str = "all",
     sort_mode: str = "score",
     auto_probe_top: int = 4,
+    config: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     t0 = time.perf_counter()
+    cfg = config or {}
     q = (raw_query or "").strip()
-    cache_key = f"{q}|{host_filter}|{sort_mode}"
+    indexer_sig = bool(cfg.get("searxng_url") or cfg.get("brave_api_key") or (cfg.get("google_cse_key") and cfg.get("google_cse_cx")) or cfg.get("saved_sources"))
+    cache_key = f"{q}|{host_filter}|{sort_mode}|{indexer_sig}"
     cached = REGISTRY.get_search(cache_key)
     if cached:
         return {**cached, "cached": True, "latency_ms": int((time.perf_counter() - t0) * 1000)}
 
     urls_in_input = list(dict.fromkeys(URL_EXTRACT_RE.findall(q)))
     entries: list[StreamEntry] = []
+    provider_counts: dict[str, int] = {}
 
     if urls_in_input:
-        # Mode A: User pasted URL(s), page, folder, M3U8, or multi-link dump
         with ThreadPoolExecutor(max_workers=10) as ex:
             futs = [ex.submit(resolve_url, u) for u in urls_in_input[:24]]
             for fut in as_completed(futs):
@@ -1127,25 +1297,33 @@ def mine_or_search(
                 except Exception:
                     pass
     elif q:
-        # Mode B: Multi-provider keyword search across open hosts & public indexes
-        with ThreadPoolExecutor(max_workers=4) as ex:
-            futs = []
+        provider_futures: dict[Any, str] = {}
+        with ThreadPoolExecutor(max_workers=6) as ex:
             if host_filter in ("all", "archive"):
-                futs.append(ex.submit(_search_archive, q, 8))
+                provider_futures[ex.submit(_search_archive, q, 6)] = "archive"
             if host_filter in ("all", "wikimedia"):
-                futs.append(ex.submit(_search_wikimedia, q, 8))
+                provider_futures[ex.submit(_search_wikimedia, q, 8)] = "wikimedia"
+            if host_filter in ("all", "openverse"):
+                provider_futures[ex.submit(_search_openverse, q, 10)] = "openverse"
             if host_filter in ("all", "pixeldrain", "gdrive", "mediafire", "onedrive", "gofile"):
-                futs.append(ex.submit(_search_github_lists, q, host_filter))
-            for fut in as_completed(futs):
+                provider_futures[ex.submit(_search_github_lists, q, host_filter)] = "github_lists"
+            if cfg.get("saved_sources"):
+                provider_futures[ex.submit(_search_saved_sources, q, cfg)] = "saved_sources"
+            if cfg.get("searxng_url") or cfg.get("brave_api_key") or (cfg.get("google_cse_key") and cfg.get("google_cse_cx")):
+                provider_futures[ex.submit(_search_web_indexers, q, host_filter, cfg)] = "web_indexer"
+
+            for fut in as_completed(provider_futures):
+                pname = provider_futures[fut]
                 try:
-                    entries.extend(fut.result())
+                    res_list = fut.result()
+                    provider_counts[pname] = len(res_list)
+                    entries.extend(res_list)
                 except Exception:
-                    pass
+                    provider_counts[pname] = 0
 
     if host_filter != "all":
         entries = [e for e in entries if e.host == host_filter]
 
-    # Deduplicate by resolved direct_url + register in stream registry
     seen: set[str] = set()
     registered: list[StreamEntry] = []
     query_for_score = "" if urls_in_input else q
@@ -1157,7 +1335,6 @@ def mine_or_search(
         e.score = score_entry(e, query_for_score)
         registered.append(REGISTRY.register(e))
 
-    # Sort
     if sort_mode == "size":
         registered.sort(key=lambda x: x.size_bytes or 0, reverse=True)
     elif sort_mode == "quality":
@@ -1169,7 +1346,6 @@ def mine_or_search(
     else:
         registered.sort(key=lambda x: x.score.get("total", 0), reverse=True)
 
-    # Background/fast MediaInfo header probe on top ready items for instant container/codec telemetry
     probe_targets = [e for e in registered if e.status == "ready" and e.mediainfo is None and e.media_type in ("video", "audio")][:auto_probe_top]
     if probe_targets:
         with ThreadPoolExecutor(max_workers=4) as ex:
@@ -1182,6 +1358,16 @@ def mine_or_search(
                 except Exception:
                     pass
 
+    locker_hosts = {"pixeldrain", "gdrive", "mediafire", "onedrive", "gofile", "gdflix", "opendir"}
+    has_web_indexer = bool(cfg.get("searxng_url") or cfg.get("brave_api_key") or (cfg.get("google_cse_key") and cfg.get("google_cse_cx")))
+    host_note = ""
+    if not urls_in_input and host_filter in locker_hosts and not registered and not has_web_indexer:
+        host_note = (
+            f"{host_filter.upper()} has no public global search index, and public search engines block unauthenticated bots. "
+            "Paste a share URL / folder link, save a folder/M3U8 source under ⚙ Indexes, add a Brave/Google/SearXNG search key, "
+            "or use the Chrome Finder links below."
+        )
+
     payload = {
         "ok": True,
         "mode": "mine" if urls_in_input else "search",
@@ -1190,6 +1376,9 @@ def mine_or_search(
         "count": len(registered),
         "latency_ms": int((time.perf_counter() - t0) * 1000),
         "cached": False,
+        "provider_counts": provider_counts,
+        "has_web_indexer": has_web_indexer,
+        "host_note": host_note,
         "results": [serialize_entry(e) for e in registered],
     }
     if registered:

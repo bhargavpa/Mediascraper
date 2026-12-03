@@ -21,9 +21,40 @@ from resolvers import REGISTRY, mine_or_search, probe_entry_mediainfo
 
 ROOT = Path(__file__).resolve().parent
 PLAYLISTS_DIR = ROOT / "playlists"
+CONFIG_PATH = ROOT / "config.json"
 SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9_-]{0,79}$")
 MAX_BODY_BYTES = 2 * 1024 * 1024
 PROXY_CHUNK_SIZE = 65_536
+
+
+def load_config() -> dict:
+    default_cfg = {
+        "searxng_url": "",
+        "brave_api_key": "",
+        "google_cse_key": "",
+        "google_cse_cx": "",
+        "saved_sources": [],
+    }
+    if not CONFIG_PATH.exists():
+        return default_cfg
+    try:
+        loaded = json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
+        if isinstance(loaded, dict):
+            default_cfg.update(loaded)
+    except Exception:
+        pass
+    return default_cfg
+
+
+def save_config(data: dict) -> dict:
+    cfg = load_config()
+    for k in ("searxng_url", "brave_api_key", "google_cse_key", "google_cse_cx"):
+        if k in data:
+            cfg[k] = str(data[k] or "").strip()
+    if "saved_sources" in data and isinstance(data["saved_sources"], list):
+        cfg["saved_sources"] = [str(u).strip() for u in data["saved_sources"] if str(u).strip()][:25]
+    CONFIG_PATH.write_text(json.dumps(cfg, indent=2), encoding="utf-8")
+    return cfg
 
 
 def get_lan_ip() -> str:
@@ -115,6 +146,10 @@ class VaultDirectHandler(http.server.SimpleHTTPRequestHandler):
             )
             return
 
+        if path_only == "/api/config":
+            self._send_json(200, {"ok": True, "config": load_config()})
+            return
+
         if path_only == "/api/search":
             q = (qs.get("q", [""])[0]).strip()
             host = (qs.get("host", ["all"])[0]).strip().lower() or "all"
@@ -123,7 +158,7 @@ class VaultDirectHandler(http.server.SimpleHTTPRequestHandler):
             if not q:
                 self._send_json(200, {"ok": True, "mode": "idle", "count": 0, "latency_ms": 0, "results": []})
                 return
-            payload = mine_or_search(q, host_filter=host, sort_mode=sort, auto_probe_top=min(probe_top, 6))
+            payload = mine_or_search(q, host_filter=host, sort_mode=sort, auto_probe_top=min(probe_top, 6), config=load_config())
             self._send_json(200, payload)
             return
 
@@ -180,6 +215,11 @@ class VaultDirectHandler(http.server.SimpleHTTPRequestHandler):
             self._send_json(400, {"ok": False, "error": "Malformed JSON payload"})
             return
 
+        if path_only == "/api/config":
+            cfg = save_config(data)
+            self._send_json(200, {"ok": True, "config": cfg})
+            return
+
         if path_only == "/api/mine":
             raw_input = str(data.get("input", "")).strip()
             host = str(data.get("host", "all")).strip().lower() or "all"
@@ -187,7 +227,7 @@ class VaultDirectHandler(http.server.SimpleHTTPRequestHandler):
             if not raw_input:
                 self._send_json(400, {"ok": False, "error": "Input query or URLs is empty"})
                 return
-            payload = mine_or_search(raw_input, host_filter=host, sort_mode=sort, auto_probe_top=4)
+            payload = mine_or_search(raw_input, host_filter=host, sort_mode=sort, auto_probe_top=4, config=load_config())
             self._send_json(200, payload)
             return
 

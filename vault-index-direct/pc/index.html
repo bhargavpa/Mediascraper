@@ -374,6 +374,9 @@
           <span class="dot"></span>
           <span id="serverLabel">Checking server…</span>
         </span>
+        <button type="button" class="btn-ghost" id="indexesBtn" title="Configure Web Search Engines & Saved Host Lists">
+          <span>⚙ Indexes</span>
+        </button>
         <button type="button" class="btn-ghost" id="bucketsBtn">
           <span>Buckets</span>
           <span class="count-pill tabular" id="bucketCount">0</span>
@@ -466,6 +469,9 @@
     (() => {
       const HOSTS = [
         { id: "all", label: "All Hosts" },
+        { id: "archive", label: "Archive.org" },
+        { id: "openverse", label: "Openverse Audio" },
+        { id: "wikimedia", label: "Wikimedia" },
         { id: "pixeldrain", label: "Pixeldrain" },
         { id: "gdrive", label: "Google Drive" },
         { id: "mediafire", label: "MediaFire" },
@@ -473,8 +479,6 @@
         { id: "gofile", label: "Gofile" },
         { id: "gdflix", label: "GDFlix" },
         { id: "opendir", label: "Open Dir" },
-        { id: "archive", label: "Archive.org" },
-        { id: "wikimedia", label: "Wikimedia" },
       ];
 
       const STORAGE_RECENT = "vault_direct_recent_v1";
@@ -650,6 +654,8 @@
             latency_ms: data.latency_ms || 0,
             mode: data.mode || "search",
             cached: !!data.cached,
+            provider_counts: data.provider_counts || {},
+            host_note: data.host_note || "",
           };
         } catch (err) {
           showToast(`Search failed: ${err.message}`);
@@ -723,19 +729,46 @@
         }
         const tb = el("resultsToolbar");
         const container = el("resultsContainer");
+        const tm = state.telemetry || {};
+        const siteOp = {
+          pixeldrain: "site:pixeldrain.com",
+          gdrive: "site:drive.google.com",
+          mediafire: "site:mediafire.com",
+          onedrive: "site:1drv.ms OR site:onedrive.live.com",
+          gofile: "site:gofile.io",
+          gdflix: "site:gdflix",
+          opendir: 'intitle:"index of"',
+        }[state.host] || "site:pixeldrain.com";
+
         if (!state.results.length) {
           tb.hidden = true;
           container.innerHTML = `
             <div class="empty-state">
               <h2>No resolved files matched "${esc(state.query)}"</h2>
-              <p>Try broader keywords, switch host filter to <strong>All Hosts</strong>, or paste a direct share link / folder URL.</p>
+              <p>${tm.host_note ? esc(tm.host_note) : "Try broader keywords, switch host filter to <strong>All Hosts</strong>, or paste a direct share link / folder URL."}</p>
+              <div class="strip">
+                <span style="font-size:0.8rem;color:var(--text-secondary);">Search in Chrome &amp; paste URL back above:</span>
+                <a class="chip" target="_blank" rel="noopener" href="https://www.google.com/search?q=${encodeURIComponent(siteOp + " " + state.query)}">Google → ${esc(state.host.toUpperCase())} ↗</a>
+                <a class="chip" target="_blank" rel="noopener" href="https://duckduckgo.com/?q=${encodeURIComponent(siteOp + " " + state.query)}">DuckDuckGo → ${esc(state.host.toUpperCase())} ↗</a>
+                <button type="button" class="chip is-patina" id="emptyOpenIndexesBtn">⚙ Configure Indexes / API</button>
+                <button type="button" class="chip" id="switchAllBtn">Show All Hosts</button>
+              </div>
             </div>`;
+          el("emptyOpenIndexesBtn")?.addEventListener("click", openIndexesDrawer);
+          el("switchAllBtn")?.addEventListener("click", () => {
+            state.host = "all";
+            renderHostChips();
+            runSearch(state.query);
+          });
           return;
         }
 
         tb.hidden = false;
-        const tm = state.telemetry || {};
-        el("telemetryText").textContent = `${tm.count} items (${tm.mode === "mine" ? "link-mined" : "indexed"}) · ${tm.latency_ms}ms${tm.cached ? " · cached" : ""}`;
+        const pBreakdown = Object.entries(tm.provider_counts || {})
+          .filter(([, n]) => n > 0)
+          .map(([k, n]) => `${k}: ${n}`)
+          .join(" · ");
+        el("telemetryText").textContent = `${tm.count} items (${tm.mode === "mine" ? "link-mined" : "indexed"}) · ${tm.latency_ms}ms${tm.cached ? " · cached" : ""}${pBreakdown ? ` · [${pBreakdown}]` : ""}`;
 
         container.innerHTML = `<div class="results-list">${state.results.map((item, idx) => renderCardHtml(item, idx)).join("")}</div>`;
 
@@ -1006,6 +1039,56 @@
         const cur = document.documentElement.getAttribute("data-theme") || "dark";
         setTheme(cur === "dark" ? "paper" : "dark");
       };
+      async function openIndexesDrawer() {
+        if (!state.serverOnline) {
+          showToast("Start open-local.bat first to save server search indexes");
+          return;
+        }
+        const r = await fetch(`${state.apiBase}/api/config`);
+        const data = await r.json();
+        const cfg = data.config || {};
+        openDrawer("Search Indexes & Saved Sources", "Enable automatic Pixeldrain / GDrive / MediaFire keyword discovery", `
+          <p style="margin:0;color:var(--text-secondary);font-size:0.86rem;">
+            Public file lockers do not offer global search APIs, and search engines block unauthenticated bots.
+            Add a <strong>SearXNG URL</strong>, free <strong>Brave Search API key</strong>, or <strong>Google Custom Search Key + CX</strong> below to automate <span class="mono">site:pixeldrain.com</span> / <span class="mono">site:drive.google.com</span> searches, OR save M3U8 / folder / open-directory URLs to search locally.
+          </p>
+          <div style="display:flex;flex-direction:column;gap:10px;">
+            <label class="mi-label">SearXNG Instance URL (e.g. http://127.0.0.1:8080)</label>
+            <input id="cfgSearx" class="select-control" type="text" value="${esc(cfg.searxng_url || "")}" placeholder="http://127.0.0.1:8080" />
+            <label class="mi-label">Brave Search API Key (X-Subscription-Token)</label>
+            <input id="cfgBrave" class="select-control" type="password" value="${esc(cfg.brave_api_key || "")}" placeholder="Optional Brave API key" />
+            <label class="mi-label">Google Custom Search API Key</label>
+            <input id="cfgGcseKey" class="select-control" type="password" value="${esc(cfg.google_cse_key || "")}" placeholder="Optional Google CSE key" />
+            <label class="mi-label">Google Custom Search CX</label>
+            <input id="cfgGcseCx" class="select-control" type="text" value="${esc(cfg.google_cse_cx || "")}" placeholder="Optional CX ID" />
+            <label class="mi-label">Saved Searchable M3U8 / GDrive Folder / Pixeldrain List / OpenDir URLs (one per line)</label>
+            <textarea id="cfgSavedSources" class="bulk-box" placeholder="https://vaultindex.vercel.app/hindi-video-songs-dolby-dts.m3u8">${esc((cfg.saved_sources || []).join("\n"))}</textarea>
+            <div style="display:flex;gap:8px;justify-content:flex-end;">
+              <button type="button" class="btn-primary btn-sm" id="saveCfgBtn">Save &amp; Apply</button>
+            </div>
+          </div>`);
+        el("saveCfgBtn").onclick = async () => {
+          const payload = {
+            searxng_url: el("cfgSearx").value.trim(),
+            brave_api_key: el("cfgBrave").value.trim(),
+            google_cse_key: el("cfgGcseKey").value.trim(),
+            google_cse_cx: el("cfgGcseCx").value.trim(),
+            saved_sources: el("cfgSavedSources").value.split(/\r?\n/).map((s) => s.trim()).filter(Boolean),
+          };
+          const sr = await fetch(`${state.apiBase}/api/config`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(payload),
+          });
+          if (sr.ok) {
+            showToast("Search indexes saved cleanly");
+            closeDrawer();
+            if (state.query.trim()) runSearch(state.query);
+          }
+        };
+      }
+
+      el("indexesBtn").onclick = openIndexesDrawer;
       el("bucketsBtn").onclick = openBucketsDrawer;
       el("closeDrawerBtn").onclick = closeDrawer;
       el("drawerBackdrop").onclick = (e) => { if (e.target === el("drawerBackdrop")) closeDrawer(); };
