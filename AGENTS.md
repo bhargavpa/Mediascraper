@@ -5,6 +5,7 @@ This repository (`Mediascraper`) contains two standalone subprojects that share 
 ## 1. Repository Map
 - `vault-index/` — **Exclusive to Archive.org**:
   - `vault-index/pc/`: Standalone HTML (`index.html`) + Python stdlib server (`server.py`, port `8765`), with `open-local.{bat,command}` and `open-lan.{bat,command}`. Leave Archive-only.
+  - `vault-index/releases/`: Prebuilt release APKs (`VaultIndex-TV-v*.apk`, `VaultIndex-Mobile-v*.apk`) — refresh copies here whenever assembling updated release APKs.
   - `vault-index/android/`: Kotlin Android Gradle project (`namespace = com.vaultindex.tv`):
     - `app/src/main/`: Shared repository (`ArchiveRepository.kt`), HTTP Range proxy (`StreamProxyServer.kt`), `VaultViewModel.kt`, and shared playback engine core (`player/VaultMediaCore.kt`).
     - `app/src/tv/`: TV D-pad UI (`androidx.tv.material3`) -> `applicationId = com.vaultindex.tv`.

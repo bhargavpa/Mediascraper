@@ -1,4 +1,7 @@
 * text=auto
+*.apk binary
+*.jar binary
+*.webp binary
 *.command text eol=lf
 *.sh text eol=lf
 *.py text eol=lf

@@ -6,6 +6,7 @@ Cross-platform media scraping, direct-host resolution, binary MediaInfo inspecti
 
 ### 1. `vault-index/` (Exclusive to Archive.org)
 - **`vault-index/pc/`** — PC & macOS web search, composite ranker, web preview, and LAN M3U8 playlist server (`port 8765`).
+- **`vault-index/releases/`** — Prebuilt ready-to-install APKs (`VaultIndex-TV-v2.1.0.apk` & `VaultIndex-Mobile-v2.1.0.apk`) so you can install directly on Jio STB, Android TV, phones, or tablets without recompiling.
 - **`vault-index/android/`** — Native Android & Android TV app (Jetpack Compose + LibVLC + Media3 ExoPlayer + HTTP Range read-ahead proxy) with two Gradle flavors:
   - `tv` (`com.vaultindex.tv`): D-pad Android TV / Jio STB UI.
   - `mobile` (`com.vaultindex.mobile`): Touch-first Material3 phone & tablet UI.
