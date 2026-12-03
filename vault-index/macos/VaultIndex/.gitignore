@@ -1,4 +1,6 @@
 .build/
 *.app
+*.dmg
+dmg-staging/
 .DS_Store
 Package.resolved

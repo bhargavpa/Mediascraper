@@ -33,10 +33,20 @@ swift run
 # Build a double-clickable .app bundle:
 ./build-app.sh
 open VaultIndex.app
+
+# Build a distributable DMG (drag-to-Applications installer):
+./build-dmg.sh
+open VaultIndex.dmg
 ```
 
-The `.app` bundle is ad-hoc signed, so it runs locally without a developer
-account. To distribute it, sign & notarize with a Developer ID.
+### Installing from the DMG
+1. Double-click `VaultIndex.dmg`.
+2. Drag **VaultIndex** onto the **Applications** shortcut.
+3. Launch from Applications. On first run, right-click → **Open** (the app is
+   ad-hoc signed, not notarized, so Gatekeeper asks for confirmation once).
+
+The `.app`/`.dmg` are ad-hoc signed, so they run locally without a developer
+account. To ship widely, sign & notarize with a Developer ID.
 
 ## Architecture
 
