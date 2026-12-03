@@ -1,8 +1,37 @@
 import Foundation
 
+enum AppTheme: String, Codable, CaseIterable {
+    case dark, paper
+    var label: String { self == .dark ? "Dark" : "Paper" }
+    var symbol: String { self == .dark ? "moon.stars.fill" : "sun.max.fill" }
+}
+
+enum ViewMode: String, Codable, CaseIterable, Identifiable {
+    case grid, largeGrid, list, detailedList
+    var id: String { rawValue }
+    var label: String {
+        switch self {
+        case .grid: return "Grid"
+        case .largeGrid: return "Large Grid"
+        case .list: return "List"
+        case .detailedList: return "Detailed List"
+        }
+    }
+    var symbol: String {
+        switch self {
+        case .grid: return "square.grid.2x2"
+        case .largeGrid: return "square.grid.3x3"
+        case .list: return "list.bullet"
+        case .detailedList: return "list.bullet.rectangle"
+        }
+    }
+}
+
 struct AppSettings: Codable {
     var preferredM3u8URL: String = ""
     var autoPlayBest: Bool = true
+    var viewMode: ViewMode = .grid
+    var theme: AppTheme = .dark
 }
 
 struct PersistedState: Codable {
@@ -14,6 +43,7 @@ struct PersistedState: Codable {
     var recentSearches: [String] = []
     var settings: AppSettings = AppSettings()
 }
+
 
 /// Atomic JSON persistence to Application Support. Data never leaves the Mac.
 final class VaultStorage {

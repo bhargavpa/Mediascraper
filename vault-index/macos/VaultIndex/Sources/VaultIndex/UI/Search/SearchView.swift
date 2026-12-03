@@ -17,28 +17,37 @@ struct SearchView: View {
 
     private var header: some View {
         VStack(spacing: 16) {
-            HStack(spacing: 12) {
-                Image(systemName: "magnifyingglass")
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(Theme.textSecondary)
-                TextField("Search movies, music, books, software on Archive.org…", text: $vm.query)
-                    .textFieldStyle(.plain)
-                    .font(.system(size: 15))
-                    .foregroundStyle(Theme.textPrimary)
-                    .focused($searchFocused)
-                    .onSubmit { vm.runSearch() }
-                if !vm.query.isEmpty {
-                    Button { vm.query = "" } label: {
-                        Image(systemName: "xmark.circle.fill").foregroundStyle(Theme.textTertiary)
-                    }.buttonStyle(.plain)
+            VStack(spacing: 0) {
+                HStack(spacing: 12) {
+                    Image(systemName: "magnifyingglass")
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(Theme.textSecondary)
+                    TextField("Search movies, music, books, software on Archive.org…",
+                              text: Binding(get: { vm.query }, set: { vm.onQueryChanged($0) }))
+                        .textFieldStyle(.plain)
+                        .font(.system(size: 15))
+                        .foregroundStyle(Theme.textPrimary)
+                        .focused($searchFocused)
+                        .onSubmit { vm.runSearch() }
+                    if !vm.query.isEmpty {
+                        Button { vm.query = ""; vm.suggestions = []; vm.showSuggestions = false } label: {
+                            Image(systemName: "xmark.circle.fill").foregroundStyle(Theme.textTertiary)
+                        }.buttonStyle(.plain)
+                    }
+                    Button("Search") { vm.runSearch() }
+                        .buttonStyle(AccentButtonStyle())
                 }
-                Button("Search") { vm.runSearch() }
-                    .buttonStyle(AccentButtonStyle())
+                .padding(.horizontal, 16).padding(.vertical, 12)
             }
-            .padding(.horizontal, 16).padding(.vertical, 12)
             .glassPanel(cornerRadius: 16, strong: true)
             .contentShape(Rectangle())
             .onTapGesture { searchFocused = true }
+            .overlay(alignment: .topLeading) {
+                if vm.showSuggestions && searchFocused {
+                    suggestionsDropdown.offset(y: 54)
+                }
+            }
+            .zIndex(10)
 
             HStack(spacing: 10) {
                 ForEach(MediaScope.allCases) { s in
@@ -63,9 +72,57 @@ struct SearchView: View {
                 }
                 .menuStyle(.borderlessButton)
                 .fixedSize()
+
+                viewModeSwitcher
             }
         }
         .padding(24)
+    }
+
+    private var viewModeSwitcher: some View {
+        HStack(spacing: 2) {
+            ForEach(ViewMode.allCases) { mode in
+                Button {
+                    withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) { vm.setViewMode(mode) }
+                } label: {
+                    Image(systemName: mode.symbol)
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(vm.viewMode == mode ? Color.white : Theme.textSecondary)
+                        .frame(width: 30, height: 26)
+                        .background(vm.viewMode == mode ? AnyShapeStyle(Theme.accentGradient) : AnyShapeStyle(Color.clear),
+                                    in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                }
+                .buttonStyle(.plain)
+                .help(mode.label)
+            }
+        }
+        .padding(3)
+        .glassPanel(cornerRadius: 11)
+    }
+
+    private var suggestionsDropdown: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(Array(vm.suggestions.enumerated()), id: \.offset) { _, s in
+                Button {
+                    vm.chooseSuggestion(s)
+                    searchFocused = false
+                } label: {
+                    HStack(spacing: 10) {
+                        Image(systemName: "magnifyingglass")
+                            .font(.system(size: 11)).foregroundStyle(Theme.textTertiary)
+                        Text(s).font(.system(size: 13)).foregroundStyle(Theme.textPrimary).lineLimit(1)
+                        Spacer()
+                        Image(systemName: "arrow.up.left").font(.system(size: 10)).foregroundStyle(Theme.textTertiary)
+                    }
+                    .padding(.horizontal, 14).padding(.vertical, 9)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(SuggestionRowStyle())
+            }
+        }
+        .padding(.vertical, 5)
+        .frame(width: 440, alignment: .leading)
+        .glassPanel(cornerRadius: 14, strong: true)
     }
 
     @ViewBuilder private var content: some View {
@@ -95,14 +152,40 @@ struct SearchView: View {
             }
             .padding(.horizontal, 24).padding(.top, 16).padding(.bottom, 8)
 
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 220, maximum: 260), spacing: 18)], spacing: 18) {
-                ForEach(vm.results) { item in
-                    ResultCard(item: item)
-                        .environmentObject(vm)
-                        .onTapGesture { vm.openDetail(item) }
+            switch vm.viewMode {
+            case .grid:
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 170, maximum: 210), spacing: 16)], spacing: 16) {
+                    ForEach(vm.results) { item in
+                        ResultCard(item: item, large: false).environmentObject(vm)
+                            .onTapGesture { vm.openDetail(item) }
+                    }
                 }
+                .padding(.horizontal, 24).padding(.bottom, 28)
+            case .largeGrid:
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 280, maximum: 340), spacing: 20)], spacing: 20) {
+                    ForEach(vm.results) { item in
+                        ResultCard(item: item, large: true).environmentObject(vm)
+                            .onTapGesture { vm.openDetail(item) }
+                    }
+                }
+                .padding(.horizontal, 24).padding(.bottom, 28)
+            case .list:
+                LazyVStack(spacing: 8) {
+                    ForEach(vm.results) { item in
+                        ResultListRow(item: item, detailed: false).environmentObject(vm)
+                            .onTapGesture { vm.openDetail(item) }
+                    }
+                }
+                .padding(.horizontal, 24).padding(.bottom, 28)
+            case .detailedList:
+                LazyVStack(spacing: 10) {
+                    ForEach(vm.results) { item in
+                        ResultListRow(item: item, detailed: true).environmentObject(vm)
+                            .onTapGesture { vm.openDetail(item) }
+                    }
+                }
+                .padding(.horizontal, 24).padding(.bottom, 28)
             }
-            .padding(.horizontal, 24).padding(.bottom, 28)
         }
     }
 
@@ -188,4 +271,14 @@ struct PillToggle: View {
         .buttonStyle(.plain)
     }
 }
+
+struct SuggestionRowStyle: ButtonStyle {
+    @State private var hovering = false
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .background(hovering ? Theme.accentSoft : Color.clear)
+            .onHover { hovering = $0 }
+    }
+}
+
 

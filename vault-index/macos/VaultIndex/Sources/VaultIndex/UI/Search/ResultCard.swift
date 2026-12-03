@@ -3,6 +3,7 @@ import SwiftUI
 struct ResultCard: View {
     @EnvironmentObject var vm: VaultViewModel
     let item: ArchiveItem
+    var large: Bool = false
     @State private var hovering = false
 
     var body: some View {
@@ -17,12 +18,12 @@ struct ResultCard: View {
                         ZStack {
                             Theme.accentSoft
                             Image(systemName: scopeIcon)
-                                .font(.system(size: 32, weight: .light))
+                                .font(.system(size: large ? 44 : 32, weight: .light))
                                 .foregroundStyle(Theme.accent.opacity(0.6))
                         }
                     }
                 }
-                .frame(height: 150)
+                .frame(height: large ? 200 : 150)
                 .frame(maxWidth: .infinity)
                 .clipped()
 
@@ -54,13 +55,15 @@ struct ResultCard: View {
                 }
             }
 
-            // Meta
             VStack(alignment: .leading, spacing: 5) {
                 Text(item.title)
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(.system(size: large ? 15 : 13, weight: .semibold))
                     .foregroundStyle(Theme.textPrimary)
                     .lineLimit(2)
                     .frame(maxWidth: .infinity, alignment: .leading)
+                if large && !item.creator.isEmpty {
+                    Text(item.creator).font(.system(size: 11)).foregroundStyle(Theme.textSecondary).lineLimit(1)
+                }
                 HStack(spacing: 8) {
                     if item.year > 0 {
                         Text(verbatim: "\(item.year)").font(.system(size: 10.5, weight: .medium))
@@ -75,13 +78,89 @@ struct ResultCard: View {
                 .foregroundStyle(Theme.textTertiary)
                 .lineLimit(1)
             }
-            .padding(12)
+            .padding(large ? 14 : 12)
         }
         .glassPanel(cornerRadius: 16, strong: hovering)
         .scaleEffect(hovering ? 1.025 : 1)
         .shadow(color: hovering ? Theme.accent.opacity(0.25) : .clear, radius: 16, y: 6)
         .animation(.spring(response: 0.3, dampingFraction: 0.75), value: hovering)
         .onHover { hovering = $0 }
+    }
+
+    private var scopeIcon: String {
+        switch item.mediatype {
+        case "movies": return "film"
+        case "audio", "etree": return "music.note"
+        case "texts": return "book"
+        case "software": return "opticaldiscdrive"
+        default: return "doc"
+        }
+    }
+}
+
+/// List + Detailed-list row renderer.
+struct ResultListRow: View {
+    @EnvironmentObject var vm: VaultViewModel
+    let item: ArchiveItem
+    var detailed: Bool = false
+    @State private var hovering = false
+
+    var body: some View {
+        HStack(spacing: 14) {
+            AsyncImage(url: item.thumbnailURL) { phase in
+                if case .success(let img) = phase {
+                    img.resizable().aspectRatio(contentMode: .fill)
+                } else {
+                    ZStack { Theme.accentSoft; Image(systemName: scopeIcon).foregroundStyle(Theme.accent.opacity(0.6)) }
+                }
+            }
+            .frame(width: detailed ? 80 : 54, height: detailed ? 80 : 54)
+            .clipShape(RoundedRectangle(cornerRadius: detailed ? 12 : 9, style: .continuous))
+
+            VStack(alignment: .leading, spacing: detailed ? 5 : 3) {
+                Text(item.title)
+                    .font(.system(size: detailed ? 15 : 13.5, weight: .semibold))
+                    .foregroundStyle(Theme.textPrimary).lineLimit(detailed ? 2 : 1)
+                if detailed && !item.creator.isEmpty {
+                    Text(item.creator).font(.system(size: 12)).foregroundStyle(Theme.textSecondary).lineLimit(1)
+                }
+                HStack(spacing: 10) {
+                    if item.year > 0 { metaChip("\(item.year)", "calendar") }
+                    metaChip(formatCount(item.downloads), "arrow.down.circle")
+                    if item.avgRating > 0 { metaChip(String(format: "%.1f", item.avgRating), "star.fill") }
+                    if item.itemSize > 0 { metaChip(formatBytes(item.itemSize), "externaldrive") }
+                    if detailed, let fmt = item.formats.first { metaChip(fmt, "doc.badge.gearshape") }
+                }
+                .foregroundStyle(Theme.textTertiary).lineLimit(1)
+            }
+
+            Spacer()
+
+            if item.score.total > 0 {
+                HStack(spacing: 3) {
+                    Image(systemName: "sparkle").font(.system(size: 8, weight: .bold))
+                    Text(String(format: "%.0f", item.score.total)).font(.system(size: 10.5, weight: .bold).monospacedDigit())
+                }
+                .foregroundStyle(.white).padding(.horizontal, 7).padding(.vertical, 3)
+                .background(Theme.accentGradient, in: Capsule())
+            }
+
+            Button { vm.playBest(item) } label: {
+                Image(systemName: "play.circle.fill").font(.system(size: 22)).foregroundStyle(Theme.accent)
+            }.buttonStyle(.plain)
+
+            Button { vm.toggleFavorite(item) } label: {
+                Image(systemName: vm.isFavorite(item) ? "heart.fill" : "heart")
+                    .font(.system(size: 16)).foregroundStyle(vm.isFavorite(item) ? Theme.accent : Theme.textSecondary)
+            }.buttonStyle(.plain)
+        }
+        .padding(.horizontal, 14).padding(.vertical, detailed ? 12 : 9)
+        .glassPanel(cornerRadius: 14, strong: hovering)
+        .onHover { hovering = $0 }
+    }
+
+    private func metaChip(_ text: String, _ symbol: String) -> some View {
+        Label(text, systemImage: symbol).font(.system(size: 10.5, weight: .medium))
     }
 
     private var scopeIcon: String {

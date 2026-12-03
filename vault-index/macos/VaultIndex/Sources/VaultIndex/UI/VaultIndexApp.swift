@@ -9,7 +9,7 @@ struct VaultIndexApp: App {
             RootView()
                 .environmentObject(vm)
                 .frame(minWidth: 1040, minHeight: 680)
-                .preferredColorScheme(.dark)
+                .preferredColorScheme(vm.appTheme == .dark ? .dark : .light)
         }
         .windowStyle(.hiddenTitleBar)
         .windowToolbarStyle(.unifiedCompact)
@@ -45,6 +45,7 @@ struct RootView: View {
             }
         }
         .animation(.spring(response: 0.4, dampingFraction: 0.85), value: vm.nowPlayingURL)
+        .animation(.easeInOut(duration: 0.35), value: vm.appTheme)
         .overlay(alignment: .bottom) {
             if let banner = vm.statusBanner {
                 StatusToast(text: banner)

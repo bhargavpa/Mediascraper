@@ -67,7 +67,30 @@ struct SidebarView: View {
                 .glassPanel(cornerRadius: 12)
             }
             .padding(.horizontal, 16)
-            .padding(.bottom, 18)
+            .padding(.bottom, 12)
+
+            // Theme toggle (Dark / Paper)
+            Button {
+                withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) { vm.toggleTheme() }
+            } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: vm.appTheme.symbol)
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(Theme.accent)
+                    Text(vm.appTheme == .dark ? "Dark Theme" : "Paper Theme")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(Theme.textPrimary)
+                    Spacer()
+                    Image(systemName: "arrow.left.arrow.right")
+                        .font(.system(size: 10, weight: .bold))
+                        .foregroundStyle(Theme.textTertiary)
+                }
+                .padding(.horizontal, 12).padding(.vertical, 9)
+                .glassPanel(cornerRadius: 12)
+            }
+            .buttonStyle(.plain)
+            .padding(.horizontal, 16)
+            .padding(.bottom, 14)
 
             Text("No account · No tracking · Local only")
                 .font(.system(size: 9.5, weight: .medium))
@@ -76,7 +99,7 @@ struct SidebarView: View {
                 .padding(.bottom, 16)
         }
         .frame(maxHeight: .infinity, alignment: .top)
-        .background(.ultraThinMaterial.opacity(0.4))
+        .background(ThemeKit.glassMaterial.opacity(0.4))
         .overlay(alignment: .trailing) {
             Rectangle().fill(Theme.hairline).frame(width: 1)
         }

@@ -106,4 +106,43 @@ extension ArchiveRepository {
     nonisolated static func pickSubtitleURLs(_ files: [ArchiveFile]) -> [String] {
         files.filter { $0.category == .subtitles }.map { $0.downloadURL }
     }
+
+    // MARK: - Autocomplete suggestions (title-only, fast)
+
+    func suggestTitles(_ partial: String, scope: MediaScope) async -> [String] {
+        let p = partial.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard p.count >= 2 else { return [] }
+        var clause = "(title:(\(p)*) OR title:(\(p)))"
+        if let filter = scope.solrFilter { clause += " AND \(filter)" }
+        var comps = URLComponents(string: "https://archive.org/advancedsearch.php")!
+        comps.queryItems = [
+            URLQueryItem(name: "q", value: clause),
+            URLQueryItem(name: "rows", value: "8"),
+            URLQueryItem(name: "output", value: "json"),
+            URLQueryItem(name: "sort[]", value: "downloads desc"),
+            URLQueryItem(name: "fl[]", value: "title"),
+        ]
+        guard let url = comps.url else { return [] }
+        do {
+            let (data, _) = try await getPublic(url)
+            let json = try JSONSerialization.jsonObject(with: data) as? [String: Any]
+            let docs = ((json?["response"] as? [String: Any])?["docs"] as? [[String: Any]]) ?? []
+            var seen = Set<String>()
+            var out: [String] = []
+            for d in docs {
+                let t: String
+                if let s = d["title"] as? String { t = s }
+                else if let a = d["title"] as? [String], let f = a.first { t = f }
+                else { continue }
+                let clean = t.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !clean.isEmpty, seen.insert(clean.lowercased()).inserted {
+                    out.append(clean)
+                }
+            }
+            return out
+        } catch {
+            return []
+        }
+    }
 }
+
