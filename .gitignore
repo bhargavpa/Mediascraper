@@ -5,16 +5,17 @@ Thumbs.db
 # Python caches & generated local playlists
 **/__pycache__/
 *.py[cod]
-*/playlists/
+**/playlists/
 
-# Empty IDE/hook folders
+# Empty/lingering local folders
 Hooks/
+vaultindex-direct/
 
-# Android / Gradle build outputs & machine-specific SDK paths
-vaultindex-tv/.gradle/
-vaultindex-tv/.kotlin/
-vaultindex-tv/.idea/
-vaultindex-tv/local.properties
-vaultindex-tv/**/.cxx/
-vaultindex-tv/**/build/
-vaultindex-tv/**/*.iml
+# Android / Gradle build outputs & machine-specific SDK paths (both subprojects)
+**/android/.gradle/
+**/android/.kotlin/
+**/android/.idea/
+**/android/local.properties
+**/android/**/.cxx/
+**/android/**/build/
+**/android/**/*.iml
