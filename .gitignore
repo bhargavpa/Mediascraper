@@ -1,0 +1,20 @@
+.DS_Store
+Thumbs.db
+*.log
+
+# Python caches & generated local playlists
+**/__pycache__/
+*.py[cod]
+*/playlists/
+
+# Empty IDE/hook folders
+Hooks/
+
+# Android / Gradle build outputs & machine-specific SDK paths
+vaultindex-tv/.gradle/
+vaultindex-tv/.kotlin/
+vaultindex-tv/.idea/
+vaultindex-tv/local.properties
+vaultindex-tv/**/.cxx/
+vaultindex-tv/**/build/
+vaultindex-tv/**/*.iml

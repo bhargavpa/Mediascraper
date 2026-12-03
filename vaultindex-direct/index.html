@@ -1,0 +1,1055 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>VaultIndex Direct — Multi-Host Search, Link Miner, Web Stream &amp; MediaInfo</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --raw-stone-950: #111113;
+      --raw-stone-900: #18181b;
+      --raw-stone-850: #202025;
+      --raw-stone-800: #2a2a31;
+      --raw-stone-600: #60606e;
+      --raw-stone-400: #a3a1ab;
+      --raw-ivory-50: #f3efe7;
+
+      --raw-paper-50: #f6f2ea;
+      --raw-paper-100: #fdfbf7;
+      --raw-paper-200: #ede7da;
+      --raw-paper-300: #dcd4c4;
+      --raw-paper-500: #8a8478;
+      --raw-paper-700: #57544d;
+      --raw-ink-950: #161513;
+
+      --raw-vermilion-700: #a82d0c;
+      --raw-vermilion-600: #b83310;
+      --raw-vermilion-550: #c23b16;
+      --raw-vermilion-400: #f06e48;
+      --raw-vermilion-tint-dark: rgba(240, 110, 72, 0.14);
+      --raw-vermilion-tint-light: rgba(184, 51, 16, 0.10);
+
+      --raw-emerald-400: #4ade9a;
+      --raw-emerald-700: #13684a;
+      --raw-emerald-tint-dark: rgba(74, 222, 154, 0.13);
+      --raw-emerald-tint-light: rgba(19, 104, 74, 0.10);
+
+      --raw-amber-400: #f0b44c;
+      --raw-amber-700: #8a5308;
+      --raw-amber-tint-dark: rgba(240, 180, 76, 0.14);
+      --raw-amber-tint-light: rgba(138, 83, 8, 0.10);
+
+      --raw-sky-400: #6cb8ff;
+      --raw-sky-700: #135896;
+
+      --font-display: 'Instrument Serif', Georgia, 'Times New Roman', serif;
+      --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Consolas, monospace;
+
+      --r-xs: 4px;
+      --r-sm: 8px;
+      --r-md: 12px;
+      --r-lg: 16px;
+      --r-pill: 999px;
+
+      --bg-canvas: var(--raw-stone-950);
+      --bg-surface: var(--raw-stone-900);
+      --bg-elevated: var(--raw-stone-850);
+      --bg-hover: var(--raw-stone-800);
+      --bg-inset: #0b0b0d;
+
+      --text-primary: var(--raw-ivory-50);
+      --text-secondary: var(--raw-stone-400);
+      --text-on-accent: #ffffff;
+
+      --accent-solid: var(--raw-vermilion-550);
+      --accent-solid-hover: #d4441d;
+      --accent-text: var(--raw-vermilion-400);
+      --accent-tint: var(--raw-vermilion-tint-dark);
+
+      --status-success-text: var(--raw-emerald-400);
+      --status-success-bg: var(--raw-emerald-tint-dark);
+      --status-warn-text: var(--raw-amber-400);
+      --status-warn-bg: var(--raw-amber-tint-dark);
+      --status-info-text: var(--raw-sky-400);
+
+      --border-subtle: var(--raw-stone-800);
+      --border-control: var(--raw-stone-600);
+      --border-strong: var(--raw-stone-400);
+      --focus-ring: #f3efe7;
+
+      --shadow-elevated: 0 12px 32px rgba(0, 0, 0, 0.42), 0 0 0 1px var(--border-subtle);
+      --shadow-drawer: -12px 0 40px rgba(0, 0, 0, 0.6);
+      --header-h: 64px;
+      --measure: 1320px;
+      --gutter: clamp(16px, 3vw, 32px);
+      color-scheme: dark;
+    }
+
+    html[data-theme="paper"] {
+      --bg-canvas: var(--raw-paper-50);
+      --bg-surface: var(--raw-paper-100);
+      --bg-elevated: var(--raw-paper-200);
+      --bg-hover: #e5decb;
+      --bg-inset: #efe9dc;
+
+      --text-primary: var(--raw-ink-950);
+      --text-secondary: var(--raw-paper-700);
+      --accent-solid: var(--raw-vermilion-600);
+      --accent-solid-hover: var(--raw-vermilion-700);
+      --accent-text: var(--raw-vermilion-700);
+      --accent-tint: var(--raw-vermilion-tint-light);
+
+      --status-success-text: var(--raw-emerald-700);
+      --status-success-bg: var(--raw-emerald-tint-light);
+      --status-warn-text: var(--raw-amber-700);
+      --status-warn-bg: var(--raw-amber-tint-light);
+      --status-info-text: var(--raw-sky-700);
+
+      --border-subtle: var(--raw-paper-300);
+      --border-control: var(--raw-paper-500);
+      --border-strong: var(--raw-paper-700);
+      --focus-ring: var(--raw-ink-950);
+
+      --shadow-elevated: 0 10px 28px rgba(22, 21, 19, 0.08), 0 0 0 1px var(--border-subtle);
+      --shadow-drawer: -12px 0 36px rgba(22, 21, 19, 0.14);
+      color-scheme: light;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    html { font-size: 16px; overflow-x: clip; -webkit-font-smoothing: antialiased; }
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      background-color: var(--bg-canvas);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      line-height: 1.5;
+    }
+    button, input, select, textarea { font: inherit; color: inherit; }
+    button { cursor: pointer; transition: transform 120ms ease-out, background-color 140ms ease, border-color 140ms ease; }
+    button:not(:disabled):active { transform: scale(0.97); }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .mono { font-family: var(--font-mono); }
+    .tabular { font-variant-numeric: tabular-nums; }
+    .wrap { width: 100%; max-width: var(--measure); margin-inline: auto; padding-inline: var(--gutter); }
+
+    /* Header */
+    .site-header {
+      position: sticky; top: 0; z-index: 50; height: var(--header-h);
+      background-color: var(--bg-canvas);
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex; align-items: center;
+    }
+    .header-inner { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+    .brand { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--text-primary); min-width: 0; }
+    .brand-mark { width: 28px; height: 28px; flex-shrink: 0; }
+    .brand-name { font-weight: 700; font-size: 1rem; white-space: nowrap; }
+    .brand-note { color: var(--text-secondary); font-size: 0.875rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .header-actions { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+
+    .btn-ghost, .btn-secondary {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      min-height: 36px; padding: 6px 12px; border-radius: var(--r-sm);
+      border: 1px solid var(--border-control); background-color: var(--bg-surface);
+      font-size: 0.85rem; font-weight: 500; white-space: nowrap; text-decoration: none;
+    }
+    .btn-secondary { background-color: var(--bg-elevated); }
+    .btn-primary {
+      display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+      min-height: 44px; padding: 10px 18px; border-radius: var(--r-sm);
+      border: 1px solid transparent; background-color: var(--accent-solid); color: var(--text-on-accent);
+      font-size: 0.9375rem; font-weight: 600; white-space: nowrap; text-decoration: none;
+    }
+    .btn-sm { min-height: 32px; padding: 5px 10px; font-size: 0.8125rem; }
+    @media (hover: hover) {
+      .btn-primary:not(:disabled):hover { background-color: var(--accent-solid-hover); }
+      .btn-ghost:not(:disabled):hover, .btn-secondary:not(:disabled):hover {
+        background-color: var(--bg-hover); border-color: var(--border-strong);
+      }
+    }
+
+    .pill-status {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 4px 10px; border-radius: var(--r-pill); font-size: 0.75rem; font-weight: 600;
+      border: 1px solid var(--border-subtle); background: var(--bg-surface);
+    }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--status-warn-text); }
+    .pill-status.online .dot { background: var(--status-success-text); }
+
+    .count-pill {
+      display: inline-flex; align-items: center; justify-content: center;
+      min-width: 20px; height: 20px; padding: 0 6px; border-radius: var(--r-pill);
+      background-color: var(--accent-tint); color: var(--accent-text);
+      font-size: 0.75rem; font-weight: 600;
+    }
+
+    /* Workbench */
+    .workbench { padding-block: clamp(20px, 3vw, 34px) 20px; border-bottom: 1px solid var(--border-subtle); }
+    .hero-head { max-width: 78ch; margin-bottom: 18px; }
+    .hero-title {
+      margin: 0 0 8px; font-family: var(--font-display); font-weight: 400;
+      font-size: clamp(2rem, 4vw, 3rem); line-height: 1.08; letter-spacing: -0.02em;
+    }
+    .hero-lead { margin: 0; color: var(--text-secondary); font-size: 0.96rem; max-width: 68ch; }
+
+    .search-shell {
+      background-color: var(--bg-surface); border: 1px solid var(--border-subtle);
+      border-radius: var(--r-lg); padding: 14px; box-shadow: var(--shadow-elevated);
+      display: flex; flex-direction: column; gap: 12px;
+    }
+    .search-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; gap: 8px; align-items: center; }
+    .input-wrap {
+      display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 12px;
+      border-radius: var(--r-sm); border: 1px solid var(--border-control); background-color: var(--bg-inset);
+    }
+    .input-wrap:focus-within { border-color: var(--accent-text); }
+    .search-input { width: 100%; border: 0; background: transparent; outline: none; font-size: 0.96rem; }
+    .clear-btn { border: 0; background: transparent; color: var(--text-secondary); padding: 4px 6px; font-size: 0.85rem; }
+
+    .bulk-box {
+      width: 100%; min-height: 92px; padding: 10px 12px; border-radius: var(--r-sm);
+      border: 1px solid var(--border-control); background: var(--bg-inset);
+      font-family: var(--font-mono); font-size: 0.8125rem; resize: vertical;
+    }
+
+    .strip { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .chip {
+      display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 4px 12px;
+      border-radius: var(--r-pill); border: 1px solid var(--border-control); background: var(--bg-elevated);
+      font-size: 0.8125rem; font-weight: 500; color: var(--text-primary); text-decoration: none;
+    }
+    .chip.is-active {
+      border-color: var(--accent-text); background: var(--accent-tint); color: var(--accent-text);
+    }
+    .chip.is-patina {
+      border-color: var(--status-success-text); background: var(--status-success-bg); color: var(--status-success-text);
+    }
+
+    .select-control {
+      min-height: 32px; padding: 4px 10px; border-radius: var(--r-sm);
+      border: 1px solid var(--border-control); background: var(--bg-elevated); font-size: 0.8125rem;
+    }
+
+    /* Notice Banner */
+    .notice-banner {
+      margin-top: 12px; padding: 10px 14px; border-radius: var(--r-md);
+      border: 1px solid var(--status-warn-text); background: var(--status-warn-bg);
+      color: var(--text-primary); font-size: 0.875rem;
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px;
+    }
+
+    /* Main Results */
+    main { padding-block: 22px 48px; }
+    .results-toolbar {
+      display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px;
+      margin-bottom: 14px; font-size: 0.875rem; color: var(--text-secondary);
+    }
+    .results-list { display: flex; flex-direction: column; gap: 12px; }
+
+    .result-card {
+      background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: var(--r-md);
+      padding: 14px 16px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 14px; align-items: center;
+    }
+    .result-card:hover { border-color: var(--border-control); }
+
+    .card-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 6px; }
+    .rank-tag {
+      font-family: var(--font-mono); font-size: 0.75rem; font-weight: 600;
+      padding: 2px 7px; border-radius: var(--r-xs); background: var(--bg-elevated); color: var(--text-secondary);
+    }
+    .host-tag {
+      font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em;
+      padding: 2px 8px; border-radius: var(--r-xs); background: var(--accent-tint); color: var(--accent-text);
+    }
+    .host-tag.host-pixeldrain { background: rgba(74, 222, 154, 0.16); color: var(--status-success-text); }
+    .host-tag.host-gdrive { background: rgba(108, 184, 255, 0.16); color: var(--status-info-text); }
+    .host-tag.host-mediafire { background: rgba(108, 184, 255, 0.16); color: var(--status-info-text); }
+    .host-tag.host-gdflix { background: var(--status-warn-bg); color: var(--status-warn-text); }
+
+    .card-title { margin: 0; font-size: 1.02rem; font-weight: 600; word-break: break-word; }
+    .card-meta { font-size: 0.8125rem; color: var(--text-secondary); display: flex; flex-wrap: wrap; gap: 6px 14px; margin-bottom: 8px; }
+
+    .badge-row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 8px; }
+    .badge {
+      font-size: 0.75rem; font-weight: 500; padding: 2px 8px; border-radius: var(--r-xs);
+      background: var(--bg-elevated); border: 1px solid var(--border-subtle); color: var(--text-secondary);
+    }
+    .badge.hq { border-color: rgba(74, 222, 154, 0.45); color: var(--status-success-text); background: var(--status-success-bg); }
+    .badge.mi { border-color: rgba(108, 184, 255, 0.45); color: var(--status-info-text); }
+
+    .rank-math { display: grid; grid-template-columns: repeat(3, minmax(90px, 160px)) auto; gap: 10px; align-items: center; font-size: 0.75rem; color: var(--text-secondary); }
+    .meter-track { height: 4px; border-radius: 2px; background: var(--bg-inset); overflow: hidden; margin-top: 3px; }
+    .meter-fill { height: 100%; border-radius: 2px; }
+    .score-box {
+      font-family: var(--font-mono); font-weight: 700; font-size: 0.95rem;
+      padding: 4px 9px; border-radius: var(--r-sm); background: var(--bg-elevated); color: var(--accent-text);
+    }
+
+    .card-actions { display: flex; flex-wrap: wrap; gap: 7px; justify-content: flex-end; max-width: 280px; }
+
+    /* Idle Card */
+    .empty-state {
+      background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: var(--r-lg);
+      padding: 28px; display: flex; flex-direction: column; gap: 12px;
+    }
+    .empty-state h2 { margin: 0; font-size: 1.25rem; }
+    .empty-state p { margin: 0; color: var(--text-secondary); max-width: 66ch; font-size: 0.92rem; }
+
+    /* Drawer & Modal */
+    .drawer-backdrop {
+      position: fixed; inset: 0; z-index: 120; background: rgba(0, 0, 0, 0.65);
+      display: flex; justify-content: flex-end;
+    }
+    .drawer-panel {
+      width: min(680px, 100vw); height: 100%; overflow-y: auto;
+      background: var(--bg-canvas); border-left: 1px solid var(--border-subtle); box-shadow: var(--shadow-drawer);
+      display: flex; flex-direction: column;
+    }
+    .drawer-head {
+      position: sticky; top: 0; z-index: 5; background: var(--bg-surface);
+      border-bottom: 1px solid var(--border-subtle); padding: 16px 20px;
+      display: flex; justify-content: space-between; align-items: flex-start; gap: 12px;
+    }
+    .drawer-title { margin: 0 0 4px; font-size: 1.15rem; font-weight: 700; word-break: break-word; }
+    .drawer-body { padding: 18px 20px 36px; display: flex; flex-direction: column; gap: 16px; }
+
+    .preview-stage {
+      border-radius: var(--r-md); border: 1px solid var(--border-subtle); background: var(--bg-inset); padding: 12px;
+    }
+    .preview-video { width: 100%; max-height: 360px; border-radius: var(--r-sm); background: #000; display: block; }
+    .preview-audio { width: 100%; display: block; }
+
+    .mi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; }
+    .mi-stat {
+      background: var(--bg-surface); border: 1px solid var(--border-subtle); border-radius: var(--r-sm);
+      padding: 10px 12px;
+    }
+    .mi-label { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-secondary); }
+    .mi-val { font-size: 0.92rem; font-weight: 600; margin-top: 2px; word-break: break-word; }
+
+    .code-box {
+      margin: 0; padding: 12px; border-radius: var(--r-sm); background: var(--bg-inset);
+      border: 1px solid var(--border-subtle); font-family: var(--font-mono); font-size: 0.8rem;
+      line-height: 1.5; overflow-x: auto; white-space: pre; color: var(--text-primary);
+    }
+
+    .toast {
+      position: fixed; bottom: 20px; right: 20px; z-index: 300; padding: 10px 16px;
+      border-radius: var(--r-sm); background: var(--bg-elevated); border: 1px solid var(--border-strong);
+      box-shadow: var(--shadow-elevated); font-size: 0.875rem; opacity: 0; transform: translateY(8px);
+      pointer-events: none; transition: opacity 150ms ease, transform 150ms ease;
+    }
+    .toast.is-visible { opacity: 1; transform: translateY(0); }
+
+    @media (max-width: 780px) {
+      .search-row { grid-template-columns: 1fr; }
+      .result-card { grid-template-columns: 1fr; }
+      .card-actions { max-width: none; justify-content: flex-start; }
+      .rank-math { grid-template-columns: 1fr 1fr; }
+      .brand-note { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="#top" id="top">
+        <svg class="brand-mark" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+          <rect x="2" y="3" width="24" height="22" rx="4" stroke="currentColor" stroke-width="1.75" />
+          <circle cx="10.5" cy="14" r="4.25" stroke="currentColor" stroke-width="1.75" />
+          <circle cx="10.5" cy="14" r="1.4" fill="var(--accent-text)" />
+          <path d="M17.5 10H22M17.5 14H22M17.5 18H21" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" />
+        </svg>
+        <span class="brand-name">VaultIndex Direct</span>
+        <span class="brand-note">Multi-Host Search, MediaInfo &amp; Range Streamer</span>
+      </a>
+
+      <div class="header-actions">
+        <span class="pill-status" id="serverPill" title="Local Python resolver & Range proxy status">
+          <span class="dot"></span>
+          <span id="serverLabel">Checking server…</span>
+        </span>
+        <button type="button" class="btn-ghost" id="bucketsBtn">
+          <span>Buckets</span>
+          <span class="count-pill tabular" id="bucketCount">0</span>
+        </button>
+        <button type="button" class="btn-ghost" id="themeToggleBtn">
+          <span id="themeLabel">Paper</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <section class="workbench">
+    <div class="wrap">
+      <div class="hero-head">
+        <h1 class="hero-title">Direct-Host Search, Link Miner &amp; Instant MediaInfo</h1>
+        <p class="hero-lead">
+          Search open archives &amp; public link indexes, or paste Pixeldrain, Google Drive, MediaFire, OneDrive, Gofile, Open Directory, and M3U8 URLs. Stream via local HTTP Range proxy, inspect binary MediaInfo tracks, download, or send playlists straight to your TV &amp; tablet.
+        </p>
+      </div>
+
+      <div class="search-shell">
+        <div class="search-row">
+          <div class="input-wrap">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color:var(--text-secondary);flex-shrink:0">
+              <circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" stroke-linecap="round" />
+            </svg>
+            <input id="queryInput" class="search-input" type="text" autocomplete="off"
+              placeholder="Search keywords OR paste Pixeldrain / GDrive / MediaFire / OneDrive / OpenDir URL…" />
+            <button type="button" class="clear-btn" id="clearInputBtn" hidden title="Clear">✕</button>
+          </div>
+          <button type="button" class="btn-secondary" id="bulkToggleBtn">Bulk Paste</button>
+          <select id="sortSelect" class="select-control" aria-label="Sort results">
+            <option value="score">Sort: Composite Rank</option>
+            <option value="quality">Sort: Best Codec &amp; Quality</option>
+            <option value="size">Sort: Largest Size</option>
+            <option value="match">Sort: Title Match</option>
+            <option value="reliability">Sort: Host Reliability</option>
+          </select>
+          <button type="button" class="btn-primary" id="runBtn">Search / Mine</button>
+        </div>
+
+        <div id="bulkPanel" hidden>
+          <textarea id="bulkTextarea" class="bulk-box" placeholder="Paste multiple URLs, Markdown/forum text containing Pixeldrain, Google Drive, MediaFire, OneDrive, Gofile, GDFlix, or direct .mkv/.mp4/.flac links…"></textarea>
+          <div style="display:flex;gap:8px;margin-top:8px;justify-content:flex-end;">
+            <button type="button" class="btn-secondary btn-sm" id="clearBulkBtn">Clear Box</button>
+            <button type="button" class="btn-primary btn-sm" id="runBulkBtn">Mine All Pasted Links</button>
+          </div>
+        </div>
+
+        <div class="strip" id="hostFilterStrip"></div>
+        <div class="strip" id="recentStrip" hidden></div>
+      </div>
+
+      <div class="notice-banner" id="offlineBanner" hidden>
+        <span><strong>Local proxy server offline:</strong> Start <span class="mono">open-local.bat</span> (or <span class="mono">open-lan.bat</span>) to unlock Google Drive, MediaFire, OneDrive, Gofile, HTTP Range Web Streaming, and binary MediaInfo inspection. Running browser-direct fallback for Archive.org &amp; Wikimedia.</span>
+        <button type="button" class="btn-secondary btn-sm" id="retryServerBtn">Retry Connection</button>
+      </div>
+    </div>
+  </section>
+
+  <main class="wrap" id="mainContent">
+    <div class="results-toolbar" id="resultsToolbar" hidden>
+      <span id="telemetryText"></span>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;">
+        <button type="button" class="btn-secondary btn-sm" id="probeVisibleBtn">Probe MediaInfo (Top 6)</button>
+        <button type="button" class="btn-secondary btn-sm" id="addAllBucketBtn">+ Add Ready to Bucket</button>
+      </div>
+    </div>
+
+    <div id="resultsContainer"></div>
+  </main>
+
+  <!-- Inspector / MediaInfo / Stream Drawer -->
+  <div class="drawer-backdrop" id="drawerBackdrop" hidden>
+    <aside class="drawer-panel" role="dialog" aria-modal="true">
+      <div class="drawer-head">
+        <div style="min-width:0;flex:1;">
+          <h2 class="drawer-title" id="drawerTitle">Details</h2>
+          <div class="card-meta" id="drawerSubtitle" style="margin-bottom:0;"></div>
+        </div>
+        <button type="button" class="btn-ghost btn-sm" id="closeDrawerBtn">Close ✕</button>
+      </div>
+      <div class="drawer-body" id="drawerBody"></div>
+    </aside>
+  </div>
+
+  <div class="toast" id="toastEl"></div>
+
+  <script>
+    (() => {
+      const HOSTS = [
+        { id: "all", label: "All Hosts" },
+        { id: "pixeldrain", label: "Pixeldrain" },
+        { id: "gdrive", label: "Google Drive" },
+        { id: "mediafire", label: "MediaFire" },
+        { id: "onedrive", label: "OneDrive" },
+        { id: "gofile", label: "Gofile" },
+        { id: "gdflix", label: "GDFlix" },
+        { id: "opendir", label: "Open Dir" },
+        { id: "archive", label: "Archive.org" },
+        { id: "wikimedia", label: "Wikimedia" },
+      ];
+
+      const STORAGE_RECENT = "vault_direct_recent_v1";
+      const STORAGE_BUCKET = "vault_direct_bucket_v1";
+      const STORAGE_THEME = "vault_direct_theme_v1";
+
+      const state = {
+        apiBase: location.protocol.startsWith("http") ? "" : "http://127.0.0.1:8780",
+        serverOnline: false,
+        lanIp: "127.0.0.1",
+        lanEnabled: false,
+        port: 8780,
+        host: "all",
+        sort: "score",
+        query: "",
+        searching: false,
+        results: [],
+        telemetry: null,
+        recent: JSON.parse(localStorage.getItem(STORAGE_RECENT) || "[]"),
+        bucket: JSON.parse(localStorage.getItem(STORAGE_BUCKET) || "[]"),
+      };
+
+      const el = (id) => document.getElementById(id);
+      const esc = (s) => String(s || "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[c]));
+
+      let toastTimer = null;
+      function showToast(msg) {
+        const t = el("toastEl");
+        t.textContent = msg;
+        t.classList.add("is-visible");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => t.classList.remove("is-visible"), 2600);
+      }
+
+      function setTheme(theme) {
+        document.documentElement.setAttribute("data-theme", theme);
+        localStorage.setItem(STORAGE_THEME, theme);
+        el("themeLabel").textContent = theme === "paper" ? "Dark" : "Paper";
+      }
+      setTheme(localStorage.getItem(STORAGE_THEME) || "dark");
+
+      async function checkServerHealth() {
+        const pill = el("serverPill");
+        const lbl = el("serverLabel");
+        try {
+          const r = await fetch(`${state.apiBase}/api/health`, { signal: AbortSignal.timeout(2000) });
+          if (!r.ok) throw new Error("not ok");
+          const data = await r.json();
+          state.serverOnline = true;
+          state.lanIp = data.lan_ip || "127.0.0.1";
+          state.lanEnabled = !!data.lan_enabled;
+          state.port = data.port || 8780;
+          pill.classList.add("online");
+          lbl.textContent = data.lan_enabled ? `LAN ${state.lanIp}:${state.port}` : `Local :${state.port}`;
+          el("offlineBanner").hidden = true;
+        } catch {
+          state.serverOnline = false;
+          pill.classList.remove("online");
+          lbl.textContent = "Browser Fallback";
+          el("offlineBanner").hidden = false;
+        }
+      }
+
+      function renderHostChips() {
+        const strip = el("hostFilterStrip");
+        strip.innerHTML = HOSTS.map((h) => `
+          <button type="button" class="chip ${state.host === h.id ? "is-active" : ""}" data-host="${h.id}">
+            ${esc(h.label)}
+          </button>
+        `).join("");
+        strip.querySelectorAll("[data-host]").forEach((btn) => {
+          btn.onclick = () => {
+            state.host = btn.dataset.host;
+            renderHostChips();
+            if (state.query.trim()) runSearch(state.query);
+          };
+        });
+      }
+
+      function saveRecent(q) {
+        const clean = q.trim();
+        if (!clean || clean.length > 140) return;
+        state.recent = [clean, ...state.recent.filter((x) => x.toLowerCase() !== clean.toLowerCase())].slice(0, 10);
+        localStorage.setItem(STORAGE_RECENT, JSON.stringify(state.recent));
+        renderRecent();
+      }
+
+      function renderRecent() {
+        const strip = el("recentStrip");
+        if (!state.recent.length) {
+          strip.hidden = true;
+          return;
+        }
+        strip.hidden = false;
+        strip.innerHTML = `<span style="font-size:0.78rem;color:var(--text-secondary);">Recent:</span>` +
+          state.recent.map((q) => `<button type="button" class="chip" data-recent="${esc(q)}">${esc(q)}</button>`).join("") +
+          `<button type="button" class="chip is-patina" id="clearRecentBtn">Clear History</button>`;
+        strip.querySelectorAll("[data-recent]").forEach((b) => {
+          b.onclick = () => {
+            el("queryInput").value = b.dataset.recent;
+            el("clearInputBtn").hidden = false;
+            runSearch(b.dataset.recent);
+          };
+        });
+        el("clearRecentBtn").onclick = () => {
+          state.recent = [];
+          localStorage.removeItem(STORAGE_RECENT);
+          renderRecent();
+        };
+      }
+
+      async function browserFallbackSearch(q) {
+        const t0 = performance.now();
+        const url = `https://archive.org/advancedsearch.php?q=${encodeURIComponent(`(${q}) AND mediatype:(movies OR audio)`)}&fl[]=identifier&fl[]=title&fl[]=mediatype&fl[]=item_size&sort[]=downloads+desc&rows=12&output=json`;
+        const r = await fetch(url);
+        const j = await r.json();
+        const docs = j?.response?.docs || [];
+        const results = docs.map((d, i) => ({
+          id: `fb${i}`,
+          title: d.title || d.identifier,
+          filename: d.identifier,
+          host: "archive",
+          source_url: `https://archive.org/details/${d.identifier}`,
+          direct_url: `https://archive.org/download/${d.identifier}`,
+          proxy_url: null,
+          download_url: null,
+          size_bytes: d.item_size || null,
+          size_label: d.item_size ? `${(d.item_size / 1048576).toFixed(1)} MB` : "Open item",
+          media_type: d.mediatype === "audio" ? "audio" : "video",
+          ext: "",
+          status: "ready",
+          status_note: "Start open-local.bat to resolve individual MKV/MP4/FLAC streams & MediaInfo",
+          badges: [d.mediatype || "Archive"],
+          score: { total: 80 - i, match: 30, quality: 24, reliability: 26 },
+          mediainfo: null,
+        }));
+        return { ok: true, mode: "fallback", count: results.length, latency_ms: Math.round(performance.now() - t0), results };
+      }
+
+      async function runSearch(inputText, isBulk = false) {
+        const q = (inputText || "").trim();
+        if (!q) {
+          renderEmpty();
+          return;
+        }
+        state.query = q;
+        if (!isBulk && !/^https?:\/\//i.test(q)) saveRecent(q);
+        state.searching = true;
+        renderLoading();
+
+        try {
+          let data;
+          if (state.serverOnline) {
+            if (isBulk || q.length > 260) {
+              const r = await fetch(`${state.apiBase}/api/mine`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ input: q, host: state.host, sort: state.sort }),
+              });
+              data = await r.json();
+            } else {
+              const u = `${state.apiBase}/api/search?q=${encodeURIComponent(q)}&host=${encodeURIComponent(state.host)}&sort=${encodeURIComponent(state.sort)}`;
+              const r = await fetch(u);
+              data = await r.json();
+            }
+          } else {
+            data = await browserFallbackSearch(q);
+          }
+
+          state.results = data.results || [];
+          state.telemetry = {
+            count: data.count || 0,
+            latency_ms: data.latency_ms || 0,
+            mode: data.mode || "search",
+            cached: !!data.cached,
+          };
+        } catch (err) {
+          showToast(`Search failed: ${err.message}`);
+          state.results = [];
+        } finally {
+          state.searching = false;
+          renderResults();
+          enrichTopMediaInfo();
+        }
+      }
+
+      function enrichTopMediaInfo() {
+        if (!state.serverOnline) return;
+        const targets = state.results
+          .map((item, idx) => ({ item, idx }))
+          .filter((x) => x.item.status === "ready" && !x.item.mediainfo && (x.item.media_type === "video" || x.item.media_type === "audio"))
+          .slice(0, 4);
+        targets.forEach((t) => {
+          fetchMediaInfo(t.item, t.idx).catch(() => null);
+        });
+      }
+
+      function renderLoading() {
+        el("resultsToolbar").hidden = true;
+        el("resultsContainer").innerHTML = `
+          <div class="empty-state">
+            <h2>Scanning hosts &amp; probing MediaInfo headers…</h2>
+            <p>Resolving direct stream URLs concurrently and extracting container tracks.</p>
+          </div>`;
+      }
+
+      function renderEmpty() {
+        el("resultsToolbar").hidden = true;
+        const safeQ = esc((state.query || "").trim());
+        el("resultsContainer").innerHTML = `
+          <div class="empty-state">
+            <h2>Ready to Search &amp; Mine Direct Hosts</h2>
+            <p>
+              Enter keywords (like <span class="mono">Apollo 11</span>, <span class="mono">Charlie Chaplin</span>, or <span class="mono">FLAC</span>),
+              paste any <strong>Pixeldrain</strong>, <strong>Google Drive</strong>, <strong>MediaFire</strong>, <strong>OneDrive</strong>, <strong>Gofile</strong>, or <strong>Open Directory</strong> link,
+              or open <strong>Bulk Paste</strong> to mine a whole page of links at once.
+            </p>
+            <div class="strip">
+              <span style="font-size:0.8rem;color:var(--text-secondary);">Quick try:</span>
+              <button type="button" class="chip" data-sample="Apollo 11">Apollo 11</button>
+              <button type="button" class="chip" data-sample="Charlie Chaplin">Charlie Chaplin</button>
+              <button type="button" class="chip" data-sample="Big Buck Bunny">Big Buck Bunny</button>
+              <button type="button" class="chip" data-sample="Beethoven Symphony">Beethoven Symphony</button>
+            </div>
+            <div class="strip">
+              <span style="font-size:0.8rem;color:var(--text-secondary);">Web Host Finder (find links in Chrome &amp; paste URL back above):</span>
+              <a class="chip" target="_blank" rel="noopener" href="https://www.google.com/search?q=${encodeURIComponent("site:pixeldrain.com " + (safeQ || "1080p mkv"))}">Google → Pixeldrain ↗</a>
+              <a class="chip" target="_blank" rel="noopener" href="https://www.google.com/search?q=${encodeURIComponent("site:drive.google.com " + (safeQ || "flac 24bit"))}">Google → Drive ↗</a>
+              <a class="chip" target="_blank" rel="noopener" href="https://www.google.com/search?q=${encodeURIComponent("site:mediafire.com " + (safeQ || "soundtrack"))}">Google → MediaFire ↗</a>
+              <a class="chip" target="_blank" rel="noopener" href="https://www.google.com/search?q=${encodeURIComponent('intitle:"index of" ' + (safeQ || "mkv 1080p"))}">Google → Open Dirs ↗</a>
+            </div>
+          </div>`;
+        el("resultsContainer").querySelectorAll("[data-sample]").forEach((b) => {
+          b.onclick = () => {
+            el("queryInput").value = b.dataset.sample;
+            el("clearInputBtn").hidden = false;
+            runSearch(b.dataset.sample);
+          };
+        });
+      }
+
+      function renderResults() {
+        if (!state.query && !state.results.length) {
+          renderEmpty();
+          return;
+        }
+        const tb = el("resultsToolbar");
+        const container = el("resultsContainer");
+        if (!state.results.length) {
+          tb.hidden = true;
+          container.innerHTML = `
+            <div class="empty-state">
+              <h2>No resolved files matched "${esc(state.query)}"</h2>
+              <p>Try broader keywords, switch host filter to <strong>All Hosts</strong>, or paste a direct share link / folder URL.</p>
+            </div>`;
+          return;
+        }
+
+        tb.hidden = false;
+        const tm = state.telemetry || {};
+        el("telemetryText").textContent = `${tm.count} items (${tm.mode === "mine" ? "link-mined" : "indexed"}) · ${tm.latency_ms}ms${tm.cached ? " · cached" : ""}`;
+
+        container.innerHTML = `<div class="results-list">${state.results.map((item, idx) => renderCardHtml(item, idx)).join("")}</div>`;
+
+        container.querySelectorAll("[data-action]").forEach((btn) => {
+          btn.onclick = () => {
+            const idx = Number(btn.dataset.idx);
+            const item = state.results[idx];
+            if (!item) return;
+            const act = btn.dataset.action;
+            if (act === "stream") openStreamDrawer(item);
+            else if (act === "mediainfo") openMediaInfoDrawer(item, idx);
+            else if (act === "copy") copyStreamLink(item);
+            else if (act === "bucket") addToBucket(item);
+          };
+        });
+      }
+
+      function renderCardHtml(item, idx) {
+        const mi = item.mediainfo;
+        const miChips = mi?.summary_chips?.length
+          ? mi.summary_chips.map((c) => `<span class="badge mi">${esc(c)}</span>`).join("")
+          : "";
+        const badges = (item.badges || []).map((b) => {
+          const isHq = ["4K UHD", "1080p", "TrueHD", "Atmos", "DTS-HD", "FLAC", "Hi-Res", "HEVC", "Remux"].includes(b);
+          return `<span class="badge ${isHq ? "hq" : ""}">${esc(b)}</span>`;
+        }).join("");
+        const ready = item.status === "ready";
+        const hostClass = `host-${esc(item.host)}`;
+        const sc = item.score || { total: 0, match: 0, quality: 0, reliability: 0 };
+        const dlHref = item.download_url ? `${state.apiBase}${item.download_url}` : item.direct_url;
+
+        return `
+          <article class="result-card">
+            <div style="min-width:0;">
+              <div class="card-head">
+                <span class="rank-tag">#${idx + 1}</span>
+                <span class="host-tag ${hostClass}">${esc(item.host)}</span>
+                <span class="badge" style="color:${ready ? "var(--status-success-text)" : "var(--status-warn-text)"}">
+                  ${ready ? "Ready" : esc(item.status)}
+                </span>
+                ${mi?.duration_label ? `<span class="badge tabular">${esc(mi.duration_label)}</span>` : ""}
+                ${mi?.overall_bitrate_label ? `<span class="badge tabular">${esc(mi.overall_bitrate_label)}</span>` : ""}
+              </div>
+              <h3 class="card-title">${esc(item.title)}</h3>
+              <div class="card-meta">
+                ${item.filename && item.filename !== item.title ? `<span class="mono">${esc(item.filename)}</span>` : ""}
+                <span class="tabular">Size: ${esc(mi?.size_label || item.size_label || "Unknown")}</span>
+                ${item.status_note ? `<span style="color:var(--status-warn-text)">${esc(item.status_note)}</span>` : ""}
+              </div>
+              <div class="badge-row">${badges}${miChips}</div>
+              <div class="rank-math">
+                <div>Match ${sc.match}/40<div class="meter-track"><div class="meter-fill" style="width:${(sc.match / 40) * 100}%;background:var(--accent-text)"></div></div></div>
+                <div>Quality ${sc.quality}/32<div class="meter-track"><div class="meter-fill" style="width:${(sc.quality / 32) * 100}%;background:var(--status-success-text)"></div></div></div>
+                <div>Host ${sc.reliability}/28<div class="meter-track"><div class="meter-fill" style="width:${(sc.reliability / 28) * 100}%;background:var(--status-info-text)"></div></div></div>
+                <div class="score-box tabular">${sc.total}</div>
+              </div>
+            </div>
+            <div class="card-actions">
+              <button type="button" class="btn-primary btn-sm" data-action="stream" data-idx="${idx}" ${ready && state.serverOnline ? "" : "disabled"}>Stream</button>
+              <button type="button" class="btn-secondary btn-sm" data-action="mediainfo" data-idx="${idx}" ${ready && state.serverOnline ? "" : "disabled"}>MediaInfo</button>
+              <button type="button" class="btn-ghost btn-sm" data-action="copy" data-idx="${idx}">Copy Link</button>
+              <a class="btn-ghost btn-sm" href="${esc(dlHref)}" ${ready ? 'download' : 'target="_blank" rel="noopener"'}>Download</a>
+              <button type="button" class="btn-ghost btn-sm" data-action="bucket" data-idx="${idx}" ${ready ? "" : "disabled"}>+ Bucket</button>
+              <a class="btn-ghost btn-sm" href="${esc(item.source_url)}" target="_blank" rel="noopener">Source ↗</a>
+            </div>
+          </article>`;
+      }
+
+      async function fetchMediaInfo(item, idx) {
+        if (!state.serverOnline) return null;
+        const r = await fetch(`${state.apiBase}/api/mediainfo?id=${encodeURIComponent(item.id)}`);
+        const mi = await r.json();
+        if (mi.ok && idx !== null && state.results[idx]) {
+          state.results[idx].mediainfo = mi;
+          if (mi.size_label) state.results[idx].size_label = mi.size_label;
+          renderResults();
+        }
+        return mi;
+      }
+
+      async function openMediaInfoDrawer(item, idx) {
+        openDrawer(`MediaInfo — ${item.title}`, `${item.host.toUpperCase()} · ${item.filename || ""}`, `<p style="color:var(--text-secondary);">Probing header bytes over HTTP Range…</p>`);
+        try {
+          const mi = item.mediainfo || await fetchMediaInfo(item, idx);
+          if (!mi || !mi.ok) {
+            el("drawerBody").innerHTML = `<div class="notice-banner"><span>MediaInfo unavailable: ${esc(mi?.error || "Stream not seekable")}</span></div>`;
+            return;
+          }
+          const v0 = (mi.video || [])[0];
+          const aList = (mi.audio || []).map((a, i) => `#${i + 1} ${a.codec || "Audio"}${a.channels ? " (" + a.channels + "ch)" : ""}${a.sample_rate ? " · " + (a.sample_rate / 1000) + " kHz" : ""}${a.language && a.language !== "und" ? " [" + a.language + "]" : ""}`).join("<br>");
+          const sList = (mi.text || []).map((t, i) => `#${i + 1} ${t.codec || "Sub"}${t.language && t.language !== "und" ? " [" + t.language + "]" : ""}`).join(", ");
+          el("drawerBody").innerHTML = `
+            <div class="mi-grid">
+              <div class="mi-stat"><div class="mi-label">Container</div><div class="mi-val">${esc(mi.container)}</div></div>
+              <div class="mi-stat"><div class="mi-label">File Size</div><div class="mi-val tabular">${esc(mi.size_label)}</div></div>
+              <div class="mi-stat"><div class="mi-label">Duration</div><div class="mi-val tabular">${esc(mi.duration_label || "Unknown")}</div></div>
+              <div class="mi-stat"><div class="mi-label">Bitrate</div><div class="mi-val tabular">${esc(mi.overall_bitrate_label || "—")}</div></div>
+              <div class="mi-stat"><div class="mi-label">Video</div><div class="mi-val">${v0 ? esc(`${v0.width || "?"}×${v0.height || "?"} · ${v0.codec || ""}`) : "None / Audio only"}</div></div>
+              <div class="mi-stat"><div class="mi-label">Probe Telemetry</div><div class="mi-val tabular">${mi.probe_ms} ms · ${(mi.probe_bytes / 1024).toFixed(0)} KB · ${mi.range_supported ? "Range 206 OK" : "No Range"}</div></div>
+            </div>
+            ${aList ? `<div class="mi-stat"><div class="mi-label">Audio Tracks (${mi.audio.length})</div><div class="mi-val" style="font-size:0.86rem;">${aList}</div></div>` : ""}
+            ${sList ? `<div class="mi-stat"><div class="mi-label">Subtitle Tracks (${mi.text.length})</div><div class="mi-val" style="font-size:0.86rem;">${esc(sList)}</div></div>` : ""}
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button type="button" class="btn-primary btn-sm" id="copyMiBtn">Copy Full MediaInfo Report</button>
+              <button type="button" class="btn-secondary btn-sm" id="streamFromMiBtn">Stream in Web Player</button>
+            </div>
+            <pre class="code-box">${esc(mi.raw_text || "")}</pre>`;
+          el("copyMiBtn").onclick = () => copyText(mi.raw_text || "", "MediaInfo copied to clipboard");
+          el("streamFromMiBtn").onclick = () => openStreamDrawer(item);
+        } catch (err) {
+          el("drawerBody").innerHTML = `<div class="notice-banner"><span>Probe failed: ${esc(err.message)}</span></div>`;
+        }
+      }
+
+      function bestStreamUrl(item, preferLan = false) {
+        if (!state.serverOnline || !item.proxy_url) return item.direct_url;
+        const base = preferLan && state.lanEnabled ? `http://${state.lanIp}:${state.port}` : (state.apiBase || location.origin);
+        return `${base}${item.proxy_url}`;
+      }
+
+      function openStreamDrawer(item) {
+        const proxySrc = `${state.apiBase}${item.proxy_url}`;
+        const ext = (item.ext || "").toLowerCase();
+        const isAudio = item.media_type === "audio" || [".flac", ".mp3", ".wav", ".aac", ".ogg", ".opus", ".m4a"].includes(ext);
+        const likelyNeedsVlc = [".mkv", ".avi", ".dts", ".ac3", ".eac3"].includes(ext);
+
+        openDrawer(`Stream — ${item.title}`, `${item.host.toUpperCase()} · Local Range Proxy`, `
+          <div class="preview-stage">
+            ${isAudio
+              ? `<audio class="preview-audio" controls autoplay src="${esc(proxySrc)}"></audio>`
+              : `<video class="preview-video" controls autoplay playsinline src="${esc(proxySrc)}"></video>`}
+          </div>
+          ${likelyNeedsVlc ? `<div class="notice-banner"><span><strong>Note for ${esc(ext.toUpperCase())}:</strong> Chrome cannot natively decode MKV/DTS/TrueHD in &lt;video&gt;. If video shows black or silent audio, copy the LAN/Proxy stream URL below into <strong>VLC, MPV, or VaultIndex TV/Tablet</strong>.</span></div>` : ""}
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="btn-primary btn-sm" id="copyProxyBtn">Copy Local Proxy Stream URL</button>
+            <button type="button" class="btn-secondary btn-sm" id="copyDirectBtn">Copy Direct Upstream URL</button>
+            <a class="btn-ghost btn-sm" href="${esc(state.apiBase + item.download_url)}" download>Download File</a>
+          </div>
+          <pre class="code-box">${esc(bestStreamUrl(item, state.lanEnabled))}</pre>`);
+        el("copyProxyBtn").onclick = () => copyText(bestStreamUrl(item, state.lanEnabled), "Stream proxy URL copied (ready for VLC/MPV/VaultIndex)");
+        el("copyDirectBtn").onclick = () => copyText(item.direct_url, "Direct upstream URL copied");
+      }
+
+      function copyStreamLink(item) {
+        const url = state.serverOnline && item.proxy_url ? bestStreamUrl(item, state.lanEnabled) : item.direct_url;
+        copyText(url, "Copied playable link to clipboard");
+      }
+
+      function copyText(txt, toastMsg) {
+        navigator.clipboard.writeText(txt).then(() => showToast(toastMsg)).catch(() => showToast("Clipboard copy blocked by browser"));
+      }
+
+      function addToBucket(item) {
+        if (state.bucket.some((x) => x.direct_url === item.direct_url)) {
+          showToast("Already in Bucket");
+          return;
+        }
+        state.bucket.push({
+          title: item.title,
+          url: bestStreamUrl(item, true),
+          direct_url: item.direct_url,
+          host: item.host,
+          duration: item.mediainfo?.duration_sec ? Math.round(item.mediainfo.duration_sec) : -1,
+        });
+        localStorage.setItem(STORAGE_BUCKET, JSON.stringify(state.bucket));
+        el("bucketCount").textContent = String(state.bucket.length);
+        showToast(`Added "${item.title.slice(0, 32)}" to Bucket`);
+      }
+
+      function buildM3u8() {
+        return ["#EXTM3U", "#PLAYLIST:VaultIndex Direct Bucket", ...state.bucket.flatMap((t) => [`#EXTINF:${t.duration || -1},${t.host.toUpperCase()} — ${t.title}`, t.url])].join("\n") + "\n";
+      }
+
+      async function openBucketsDrawer() {
+        const m3u8 = buildM3u8();
+        const rows = state.bucket.length
+          ? state.bucket.map((t, i) => `
+              <div class="mi-stat" style="display:flex;justify-content:space-between;align-items:center;gap:10px;">
+                <div style="min-width:0;">
+                  <div class="mi-val" style="font-size:0.88rem;">#${i + 1} ${esc(t.title)}</div>
+                  <div class="mono" style="font-size:0.74rem;color:var(--text-secondary);overflow:hidden;text-overflow:ellipsis;">${esc(t.url)}</div>
+                </div>
+                <button type="button" class="btn-ghost btn-sm" data-rm-bucket="${i}">Remove</button>
+              </div>`).join("")
+          : `<p style="color:var(--text-secondary);">Bucket is empty. Click <strong>+ Bucket</strong> on any result.</p>`;
+
+        openDrawer(`Stream Bucket (${state.bucket.length})`, "Export .m3u8 or host on LAN for VaultIndex Jio STB / Galaxy Tab S7", `
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <button type="button" class="btn-primary btn-sm" id="hostM3u8Btn" ${state.bucket.length && state.serverOnline ? "" : "disabled"}>Host Live M3U8 URL</button>
+            <button type="button" class="btn-secondary btn-sm" id="dlM3u8Btn" ${state.bucket.length ? "" : "disabled"}>Download .m3u8</button>
+            <button type="button" class="btn-ghost btn-sm" id="clearBucketBtn" ${state.bucket.length ? "" : "disabled"}>Clear Bucket</button>
+          </div>
+          <div id="hostedPlaylistOut"></div>
+          <div style="display:flex;flex-direction:column;gap:8px;">${rows}</div>
+          ${state.bucket.length ? `<pre class="code-box">${esc(m3u8)}</pre>` : ""}`);
+
+        el("drawerBody").querySelectorAll("[data-rm-bucket]").forEach((b) => {
+          b.onclick = () => {
+            state.bucket.splice(Number(b.dataset.rmBucket), 1);
+            localStorage.setItem(STORAGE_BUCKET, JSON.stringify(state.bucket));
+            el("bucketCount").textContent = String(state.bucket.length);
+            openBucketsDrawer();
+          };
+        });
+        el("clearBucketBtn").onclick = () => {
+          state.bucket = [];
+          localStorage.setItem(STORAGE_BUCKET, "[]");
+          el("bucketCount").textContent = "0";
+          openBucketsDrawer();
+        };
+        el("dlM3u8Btn").onclick = () => {
+          const blob = new Blob([m3u8], { type: "application/vnd.apple.mpegurl" });
+          const a = document.createElement("a");
+          a.href = URL.createObjectURL(blob);
+          a.download = "vaultindex-direct.m3u8";
+          a.click();
+        };
+        el("hostM3u8Btn").onclick = async () => {
+          const r = await fetch(`${state.apiBase}/api/playlists`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ slug: "direct-bucket", m3u8 }),
+          });
+          const j = await r.json();
+          const url = j.lan_m3u8_url || j.m3u8_url;
+          el("hostedPlaylistOut").innerHTML = `<div class="mi-stat"><div class="mi-label">Live M3U8 URL (${j.lan_m3u8_url ? "LAN Accessible" : "Localhost Only — run open-lan.bat for Wi-Fi"})</div><div class="mono" style="margin-top:4px;word-break:break-all;">${esc(url)}</div></div>`;
+          copyText(url, "Hosted M3U8 URL copied");
+        };
+      }
+
+      function openDrawer(title, subtitle, bodyHtml) {
+        el("drawerTitle").textContent = title;
+        el("drawerSubtitle").textContent = subtitle;
+        el("drawerBody").innerHTML = bodyHtml;
+        el("drawerBackdrop").hidden = false;
+      }
+
+      function closeDrawer() {
+        el("drawerBody").querySelectorAll("video, audio").forEach((m) => { m.pause(); m.src = ""; });
+        el("drawerBackdrop").hidden = true;
+      }
+
+      // Wire events
+      el("queryInput").addEventListener("input", (e) => {
+        el("clearInputBtn").hidden = !e.target.value;
+      });
+      el("queryInput").addEventListener("keydown", (e) => {
+        if (e.key === "Enter") runSearch(el("queryInput").value);
+      });
+      el("clearInputBtn").onclick = () => {
+        el("queryInput").value = "";
+        el("clearInputBtn").hidden = true;
+        state.query = "";
+        state.results = [];
+        renderEmpty();
+      };
+      el("runBtn").onclick = () => runSearch(el("queryInput").value);
+      el("sortSelect").onchange = (e) => {
+        state.sort = e.target.value;
+        if (state.query.trim()) runSearch(state.query);
+      };
+      el("bulkToggleBtn").onclick = () => {
+        el("bulkPanel").hidden = !el("bulkPanel").hidden;
+      };
+      el("clearBulkBtn").onclick = () => { el("bulkTextarea").value = ""; };
+      el("runBulkBtn").onclick = () => runSearch(el("bulkTextarea").value, true);
+      el("themeToggleBtn").onclick = () => {
+        const cur = document.documentElement.getAttribute("data-theme") || "dark";
+        setTheme(cur === "dark" ? "paper" : "dark");
+      };
+      el("bucketsBtn").onclick = openBucketsDrawer;
+      el("closeDrawerBtn").onclick = closeDrawer;
+      el("drawerBackdrop").onclick = (e) => { if (e.target === el("drawerBackdrop")) closeDrawer(); };
+      el("retryServerBtn").onclick = checkServerHealth;
+
+      el("probeVisibleBtn").onclick = async () => {
+        if (!state.serverOnline) return showToast("Start open-local.bat first");
+        const targets = state.results.map((item, idx) => ({ item, idx })).filter((x) => x.item.status === "ready" && !x.item.mediainfo).slice(0, 6);
+        if (!targets.length) return showToast("All top ready items are already probed");
+        showToast(`Probing MediaInfo for ${targets.length} items…`);
+        await Promise.all(targets.map((t) => fetchMediaInfo(t.item, t.idx).catch(() => null)));
+        showToast("MediaInfo probe complete");
+      };
+
+      el("addAllBucketBtn").onclick = () => {
+        let added = 0;
+        for (const item of state.results) {
+          if (item.status === "ready" && !state.bucket.some((b) => b.direct_url === item.direct_url)) {
+            state.bucket.push({
+              title: item.title,
+              url: bestStreamUrl(item, true),
+              direct_url: item.direct_url,
+              host: item.host,
+              duration: item.mediainfo?.duration_sec ? Math.round(item.mediainfo.duration_sec) : -1,
+            });
+            added++;
+          }
+        }
+        localStorage.setItem(STORAGE_BUCKET, JSON.stringify(state.bucket));
+        el("bucketCount").textContent = String(state.bucket.length);
+        showToast(added ? `Added ${added} items to Bucket` : "All ready items already in Bucket");
+      };
+
+      document.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && !el("drawerBackdrop").hidden) closeDrawer();
+      });
+
+      // Boot
+      el("bucketCount").textContent = String(state.bucket.length);
+      renderHostChips();
+      renderRecent();
+      renderEmpty();
+      checkServerHealth();
+    })();
+  </script>
+</body>
+</html>

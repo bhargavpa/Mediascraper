@@ -1,0 +1,4444 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>VaultIndex — Archive.org Search, Ranker &amp; Multi-Format Scraper</title>
+  <meta name="description" content="Search, rank, inspect, and harvest Movies, Video, Lossless Audio, Subtitles, Books, and all file formats from Archive.org." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Serif&family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    /* ==========================================================================
+       VaultIndex Design System
+       Three-tier tokens (primitive -> semantic -> component).
+       Verified WCAG 2.2 AA contrast across Screening Room Dark & Archival Paper.
+       ========================================================================== */
+    :root {
+      /* Tier 1: Primitives */
+      --raw-stone-950: #111113;
+      --raw-stone-900: #18181b;
+      --raw-stone-850: #202025;
+      --raw-stone-800: #2a2a31;
+      --raw-stone-700: #3d3d46;
+      --raw-stone-600: #60606e;
+      --raw-stone-400: #a3a1ab;
+      --raw-stone-200: #d8d4cc;
+      --raw-ivory-50: #f3efe7;
+
+      --raw-paper-50: #f6f2ea;
+      --raw-paper-100: #fdfbf7;
+      --raw-paper-200: #ede7da;
+      --raw-paper-300: #dcd4c4;
+      --raw-paper-500: #8a8478;
+      --raw-paper-700: #57544d;
+      --raw-ink-950: #161513;
+
+      --raw-vermilion-700: #a82d0c;
+      --raw-vermilion-600: #b83310;
+      --raw-vermilion-550: #c23b16;
+      --raw-vermilion-400: #f06e48;
+      --raw-vermilion-tint-dark: rgba(240, 110, 72, 0.14);
+      --raw-vermilion-tint-light: rgba(184, 51, 16, 0.10);
+
+      --raw-emerald-400: #4ade9a;
+      --raw-emerald-700: #13684a;
+      --raw-emerald-tint-dark: rgba(74, 222, 154, 0.13);
+      --raw-emerald-tint-light: rgba(19, 104, 74, 0.10);
+
+      --raw-amber-400: #f0b44c;
+      --raw-amber-700: #8a5308;
+      --raw-amber-tint-dark: rgba(240, 180, 76, 0.14);
+      --raw-amber-tint-light: rgba(138, 83, 8, 0.10);
+
+      --raw-sky-400: #6cb8ff;
+      --raw-sky-700: #135896;
+
+      --font-display: 'Instrument Serif', Georgia, 'Times New Roman', serif;
+      --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Consolas, monospace;
+
+      /* Radii: concentric system (outer = inner + pad) */
+      --r-xs: 4px;
+      --r-sm: 8px;
+      --r-md: 12px;
+      --r-lg: 16px;
+      --r-pill: 999px;
+
+      /* Tier 2: Semantic tokens (Default: Screening Room Dark) */
+      --bg-canvas: var(--raw-stone-950);
+      --bg-surface: var(--raw-stone-900);
+      --bg-elevated: var(--raw-stone-850);
+      --bg-hover: var(--raw-stone-800);
+      --bg-inset: #0b0b0d;
+
+      --text-primary: var(--raw-ivory-50);
+      --text-secondary: var(--raw-stone-400);
+      --text-on-accent: #ffffff;
+
+      --accent-solid: var(--raw-vermilion-550);
+      --accent-solid-hover: #d4441d;
+      --accent-text: var(--raw-vermilion-400);
+      --accent-tint: var(--raw-vermilion-tint-dark);
+
+      --status-success-text: var(--raw-emerald-400);
+      --status-success-bg: var(--raw-emerald-tint-dark);
+      --status-warn-text: var(--raw-amber-400);
+      --status-warn-bg: var(--raw-amber-tint-dark);
+      --status-info-text: var(--raw-sky-400);
+
+      --border-subtle: var(--raw-stone-800);
+      --border-control: var(--raw-stone-600);
+      --border-strong: var(--raw-stone-400);
+      --img-inset-outline: oklch(1 0 0 / 0.1);
+      --focus-ring: #f3efe7;
+
+      --shadow-elevated: 0 12px 32px rgba(0, 0, 0, 0.42), 0 0 0 1px var(--border-subtle);
+      --shadow-drawer: -12px 0 40px rgba(0, 0, 0, 0.6);
+
+      /* Layout geometry */
+      --header-h: 64px;
+      --measure: 1320px;
+      --gutter: clamp(16px, 3vw, 32px);
+
+      color-scheme: dark;
+    }
+
+    html[data-theme="paper"] {
+      --bg-canvas: var(--raw-paper-50);
+      --bg-surface: var(--raw-paper-100);
+      --bg-elevated: var(--raw-paper-200);
+      --bg-hover: #e5decb;
+      --bg-inset: #efe9dc;
+
+      --text-primary: var(--raw-ink-950);
+      --text-secondary: var(--raw-paper-700);
+      --text-on-accent: #ffffff;
+
+      --accent-solid: var(--raw-vermilion-600);
+      --accent-solid-hover: var(--raw-vermilion-700);
+      --accent-text: var(--raw-vermilion-700);
+      --accent-tint: var(--raw-vermilion-tint-light);
+
+      --status-success-text: var(--raw-emerald-700);
+      --status-success-bg: var(--raw-emerald-tint-light);
+      --status-warn-text: var(--raw-amber-700);
+      --status-warn-bg: var(--raw-amber-tint-light);
+      --status-info-text: var(--raw-sky-700);
+
+      --border-subtle: var(--raw-paper-300);
+      --border-control: var(--raw-paper-500);
+      --border-strong: var(--raw-paper-700);
+      --img-inset-outline: oklch(0 0 0 / 0.1);
+      --focus-ring: var(--raw-ink-950);
+
+      --shadow-elevated: 0 10px 28px rgba(22, 21, 19, 0.08), 0 0 0 1px var(--border-subtle);
+      --shadow-drawer: -12px 0 36px rgba(22, 21, 19, 0.14);
+
+      color-scheme: light;
+    }
+
+    /* Suppress transitions during instant theme flip */
+    html[data-theme-switching] *,
+    html[data-theme-switching] *::before,
+    html[data-theme-switching] *::after {
+      transition: none !important;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    [hidden] {
+      display: none !important;
+    }
+
+    html {
+      font-size: 16px;
+      overflow-x: clip;
+      scroll-padding-block-start: calc(var(--header-h) + 16px);
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100dvh;
+      overflow-x: clip;
+      background-color: var(--bg-canvas);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 1rem;
+      line-height: 1.5;
+    }
+
+    /* Screen reader & skip link */
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    .skip-link {
+      position: fixed;
+      top: 12px;
+      inset-inline-start: 12px;
+      z-index: 200;
+      padding: 10px 16px;
+      border-radius: var(--r-sm);
+      background-color: var(--accent-solid);
+      color: var(--text-on-accent);
+      font-weight: 600;
+      text-decoration: none;
+      transform: translateY(-140%);
+      transition: transform 150ms ease-out;
+    }
+
+    .skip-link:focus-visible {
+      transform: translateY(0);
+      outline: 2px solid var(--focus-ring);
+      outline-offset: 2px;
+    }
+
+    /* Focus discipline */
+    :where(a, button, input, select, summary, [tabindex]):focus-visible {
+      outline: 2px solid var(--focus-ring);
+      outline-offset: 2px;
+    }
+
+    button, input, select, textarea {
+      font: inherit;
+      color: inherit;
+    }
+
+    button {
+      cursor: pointer;
+      -webkit-tap-highlight-color: transparent;
+      transition: transform 150ms ease-out, background-color 150ms ease-out, border-color 150ms ease-out, color 150ms ease-out;
+    }
+
+    button:not(:disabled):active {
+      transform: scale(0.96);
+    }
+
+    button:disabled {
+      cursor: not-allowed;
+      opacity: 0.48;
+    }
+
+    .tabular {
+      font-variant-numeric: tabular-nums;
+    }
+
+    .mono {
+      font-family: var(--font-mono);
+    }
+
+    .wrap {
+      width: 100%;
+      max-width: var(--measure);
+      margin-inline: auto;
+      padding-inline: var(--gutter);
+    }
+
+    /* ==========================================================================
+       Header
+       ========================================================================== */
+    .site-header {
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      height: var(--header-h);
+      background-color: var(--bg-canvas);
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+    }
+
+    .header-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+      color: var(--text-primary);
+      min-width: 0;
+    }
+
+    .brand-mark {
+      width: 28px;
+      height: 28px;
+      flex-shrink: 0;
+      color: var(--text-primary);
+    }
+
+    .brand-name {
+      font-weight: 700;
+      font-size: 1rem;
+      letter-spacing: -0.01em;
+      white-space: nowrap;
+    }
+
+    .brand-note {
+      color: var(--text-secondary);
+      font-size: 0.875rem;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-shrink: 0;
+    }
+
+    .btn-ghost {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      min-height: 36px;
+      padding: 6px 12px;
+      border-radius: var(--r-sm);
+      border: 1px solid var(--border-control);
+      background-color: var(--bg-surface);
+      color: var(--text-primary);
+      font-size: 0.875rem;
+      font-weight: 500;
+      white-space: nowrap;
+    }
+
+    .btn-primary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 44px;
+      padding: 10px 20px;
+      border-radius: var(--r-sm);
+      border: 1px solid transparent;
+      background-color: var(--accent-solid);
+      color: var(--text-on-accent);
+      font-size: 0.9375rem;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .btn-secondary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      min-height: 36px;
+      padding: 6px 13px;
+      border-radius: var(--r-sm);
+      border: 1px solid var(--border-control);
+      background-color: var(--bg-elevated);
+      color: var(--text-primary);
+      font-size: 0.875rem;
+      font-weight: 500;
+      white-space: nowrap;
+    }
+
+    @media (hover: hover) {
+      .btn-primary:not(:disabled):hover {
+        background-color: var(--accent-solid-hover);
+      }
+      .btn-ghost:not(:disabled):hover,
+      .btn-secondary:not(:disabled):hover {
+        background-color: var(--bg-hover);
+        border-color: var(--border-strong);
+      }
+    }
+
+    .count-pill {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 20px;
+      height: 20px;
+      padding: 0 6px;
+      border-radius: var(--r-pill);
+      background-color: var(--accent-tint);
+      color: var(--accent-text);
+      font-size: 0.75rem;
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* ==========================================================================
+       Hero & Search Workbench
+       ========================================================================== */
+    .workbench {
+      padding-block: clamp(24px, 4vw, 44px) 24px;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .hero-head {
+      max-width: 72ch;
+      margin-bottom: 22px;
+    }
+
+    .hero-title {
+      margin: 0 0 10px;
+      font-family: var(--font-display);
+      font-weight: 400;
+      font-size: clamp(2.15rem, 4.2vw, 3.25rem);
+      line-height: 1.08;
+      letter-spacing: -0.02em;
+      overflow-wrap: break-word;
+      min-width: 0;
+    }
+
+    .hero-lead {
+      margin: 0;
+      color: var(--text-secondary);
+      font-size: 1rem;
+      line-height: 1.5;
+      max-width: 64ch;
+      text-wrap: pretty;
+    }
+
+    .search-shell {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--r-lg);
+      padding: 14px;
+      box-shadow: var(--shadow-elevated);
+    }
+
+    .search-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 10px;
+      align-items: stretch;
+    }
+
+    .input-box {
+      position: relative;
+      display: flex;
+      align-items: center;
+      min-width: 0;
+      background-color: var(--bg-inset);
+      border: 1px solid var(--border-control);
+      border-radius: var(--r-sm);
+      transition: border-color 150ms ease-out;
+    }
+
+    .input-box:focus-within {
+      border-color: var(--text-primary);
+    }
+
+    .input-icon {
+      position: absolute;
+      inset-inline-start: 14px;
+      color: var(--text-secondary);
+      pointer-events: none;
+    }
+
+    .search-input {
+      width: 100%;
+      min-height: 46px;
+      padding: 10px 42px 10px 42px;
+      border: 0;
+      background: transparent;
+      color: var(--text-primary);
+      font-size: 1rem;
+      line-height: 1.4;
+      outline: none;
+    }
+
+    .search-input::placeholder {
+      color: var(--text-secondary);
+    }
+
+    .clear-btn {
+      position: absolute;
+      inset-inline-end: 8px;
+      width: 32px;
+      height: 32px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border: 0;
+      border-radius: var(--r-xs);
+      background: transparent;
+      color: var(--text-secondary);
+    }
+
+    @media (hover: hover) {
+      .clear-btn:hover {
+        background-color: var(--bg-hover);
+        color: var(--text-primary);
+      }
+    }
+
+    /* Media scope segmented bar */
+    .scope-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 12px;
+      padding-top: 12px;
+      border-top: 1px solid var(--border-subtle);
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .scope-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .scope-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-height: 34px;
+      padding: 5px 12px;
+      border-radius: var(--r-sm);
+      border: 1px solid var(--border-subtle);
+      background-color: transparent;
+      color: var(--text-secondary);
+      font-size: 0.875rem;
+      font-weight: 500;
+    }
+
+    .scope-btn[aria-pressed="true"] {
+      background-color: var(--bg-elevated);
+      border-color: var(--border-strong);
+      color: var(--text-primary);
+    }
+
+    @media (hover: hover) {
+      .scope-btn:hover {
+        background-color: var(--bg-elevated);
+        color: var(--text-primary);
+      }
+    }
+
+    .controls-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 195px), 1fr));
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    .field-group {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+    }
+
+    .field-label {
+      font-size: 0.8125rem;
+      color: var(--text-secondary);
+      font-weight: 500;
+    }
+
+    .select-control,
+    .mini-input {
+      width: 100%;
+      min-width: 0;
+      max-width: 100%;
+      min-height: 38px;
+      padding: 6px 10px;
+      border-radius: var(--r-sm);
+      border: 1px solid var(--border-control);
+      background-color: var(--bg-inset);
+      color: var(--text-primary);
+      font-size: 0.875rem;
+    }
+
+    .year-pair {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+      align-items: center;
+      gap: 6px;
+    }
+
+    .quick-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin-top: 14px;
+    }
+
+    .quick-label {
+      font-size: 0.8125rem;
+      color: var(--text-secondary);
+      margin-inline-end: 2px;
+    }
+
+    .chip-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-height: 30px;
+      padding: 4px 11px;
+      border-radius: var(--r-pill);
+      border: 1px solid var(--border-subtle);
+      background-color: var(--bg-surface);
+      color: var(--text-secondary);
+      font-size: 0.8125rem;
+      font-weight: 500;
+    }
+
+    .chip-btn[aria-pressed="true"] {
+      background-color: var(--accent-tint);
+      border-color: var(--accent-text);
+      color: var(--accent-text);
+    }
+
+    @media (hover: hover) {
+      .chip-btn:hover {
+        border-color: var(--border-strong);
+        color: var(--text-primary);
+      }
+    }
+
+    /* ==========================================================================
+       Telemetry & Diagram Strip
+       ========================================================================== */
+    .telemetry-section {
+      padding-block: 18px;
+      border-bottom: 1px solid var(--border-subtle);
+      background-color: var(--bg-surface);
+    }
+
+    .telemetry-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      margin-bottom: 14px;
+    }
+
+    .telemetry-stats {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      gap: 18px;
+    }
+
+    .stat-item {
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+    }
+
+    .stat-val {
+      font-size: 1.25rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .stat-key {
+      font-size: 0.875rem;
+      color: var(--text-secondary);
+    }
+
+    .batch-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* Editorial SVG proportional telemetry diagram */
+    .harvest-diagram {
+      background-color: var(--bg-inset);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--r-md);
+      padding: 12px 14px;
+      margin-bottom: 12px;
+    }
+
+    .diagram-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 8px;
+      font-size: 0.8125rem;
+      color: var(--text-secondary);
+    }
+
+    .diagram-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 0.8125rem;
+      color: var(--text-primary);
+      background: transparent;
+      border: 0;
+      padding: 2px 4px;
+      border-radius: var(--r-xs);
+    }
+
+    .legend-swatch {
+      width: 10px;
+      height: 10px;
+      border-radius: 2px;
+      flex-shrink: 0;
+    }
+
+    .format-strip {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .progress-bar-wrap {
+      margin-top: 10px;
+      padding: 10px 12px;
+      border-radius: var(--r-sm);
+      border: 1px solid var(--border-subtle);
+      background-color: var(--bg-elevated);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .progress-track {
+      flex: 1 1 220px;
+      height: 8px;
+      border-radius: var(--r-pill);
+      background-color: var(--bg-inset);
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background-color: var(--accent-solid);
+      transition: width 180ms ease-out;
+    }
+
+    /* ==========================================================================
+       Results Stage (Items & Master File Matrix)
+       ========================================================================== */
+    .results-section {
+      padding-block: 24px 64px;
+    }
+
+    .stage-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    .view-tabs {
+      display: inline-flex;
+      padding: 3px;
+      border-radius: var(--r-sm);
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      gap: 3px;
+    }
+
+    .view-tab {
+      min-height: 32px;
+      padding: 4px 12px;
+      border: 0;
+      border-radius: calc(var(--r-sm) - 3px);
+      background: transparent;
+      color: var(--text-secondary);
+      font-size: 0.875rem;
+      font-weight: 500;
+    }
+
+    .view-tab[aria-selected="true"] {
+      background-color: var(--bg-elevated);
+      color: var(--text-primary);
+    }
+
+    .results-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 14px;
+    }
+
+    .result-card {
+      display: grid;
+      grid-template-columns: 148px minmax(0, 1fr);
+      gap: 18px;
+      padding: 14px;
+      border-radius: var(--r-md);
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      transition: border-color 150ms ease-out, transform 150ms ease-out;
+    }
+
+    @media (hover: hover) {
+      .result-card:hover {
+        border-color: var(--border-control);
+      }
+    }
+
+    .thumb-wrap {
+      position: relative;
+      width: 148px;
+      aspect-ratio: 4 / 3;
+      border-radius: var(--r-sm);
+      overflow: hidden;
+      background-color: var(--bg-inset);
+      align-self: start;
+    }
+
+    .thumb-img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      outline: 1px solid var(--img-inset-outline);
+      outline-offset: -1px;
+    }
+
+    .thumb-fallback {
+      width: 100%;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      color: var(--text-secondary);
+      font-size: 0.75rem;
+      padding: 8px;
+      text-align: center;
+    }
+
+    .rank-badge {
+      position: absolute;
+      top: 8px;
+      inset-inline-start: 8px;
+      padding: 2px 8px;
+      border-radius: var(--r-xs);
+      background-color: rgba(17, 17, 19, 0.88);
+      color: #f3efe7;
+      font-size: 0.75rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+    }
+
+    .card-body {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .card-top {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .card-title-wrap {
+      min-width: 0;
+    }
+
+    .card-title {
+      margin: 0 0 4px;
+      font-size: 1.125rem;
+      font-weight: 600;
+      line-height: 1.3;
+      overflow-wrap: break-word;
+    }
+
+    .card-title-btn {
+      padding: 0;
+      border: 0;
+      background: transparent;
+      color: var(--text-primary);
+      text-align: start;
+      font: inherit;
+    }
+
+    @media (hover: hover) {
+      .card-title-btn:hover {
+        color: var(--accent-text);
+      }
+    }
+
+    .card-sub {
+      font-size: 0.875rem;
+      color: var(--text-secondary);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px 14px;
+      align-items: center;
+    }
+
+    .score-box {
+      flex-shrink: 0;
+      display: inline-flex;
+      flex-direction: column;
+      align-items: flex-end;
+      padding: 5px 10px;
+      border-radius: var(--r-sm);
+      background-color: var(--bg-elevated);
+      border: 1px solid var(--border-subtle);
+      min-width: 78px;
+    }
+
+    .score-num {
+      font-size: 1.0625rem;
+      font-weight: 700;
+      color: var(--accent-text);
+      line-height: 1.15;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .score-lbl {
+      font-size: 0.75rem;
+      color: var(--text-secondary);
+    }
+
+    .card-desc {
+      margin: 0;
+      font-size: 0.875rem;
+      line-height: 1.45;
+      color: var(--text-secondary);
+      max-width: 74ch;
+      display: -webkit-box;
+      -webkit-box-orient: vertical;
+      -webkit-line-clamp: 2;
+      overflow: hidden;
+      text-wrap: pretty;
+    }
+
+    .badge-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      align-items: center;
+    }
+
+    .fmt-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 8px;
+      border-radius: var(--r-xs);
+      font-size: 0.75rem;
+      font-weight: 500;
+      background-color: var(--bg-elevated);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+
+    .fmt-pill.is-hq {
+      background-color: var(--status-success-bg);
+      border-color: transparent;
+      color: var(--status-success-text);
+    }
+
+    .fmt-pill.is-sub {
+      background-color: var(--status-warn-bg);
+      border-color: transparent;
+      color: var(--status-warn-text);
+    }
+
+    /* Score explanation meter */
+    .rank-math {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 10px;
+      padding: 10px 12px;
+      border-radius: var(--r-sm);
+      background-color: var(--bg-inset);
+      border: 1px solid var(--border-subtle);
+    }
+
+    .math-col {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+    }
+
+    .math-head {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.75rem;
+      color: var(--text-secondary);
+    }
+
+    .math-bar {
+      height: 5px;
+      border-radius: var(--r-pill);
+      background-color: var(--bg-hover);
+      overflow: hidden;
+    }
+
+    .math-fill {
+      height: 100%;
+      border-radius: var(--r-pill);
+      background-color: var(--accent-solid);
+    }
+
+    .math-fill.is-quality {
+      background-color: var(--status-success-text);
+    }
+
+    .math-fill.is-pop {
+      background-color: var(--status-info-text);
+    }
+
+    .card-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin-top: 2px;
+    }
+
+    .ext-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      min-height: 36px;
+      padding: 6px 11px;
+      border-radius: var(--r-sm);
+      border: 1px solid transparent;
+      color: var(--text-secondary);
+      text-decoration: none;
+      font-size: 0.875rem;
+      font-weight: 500;
+    }
+
+    @media (hover: hover) {
+      .ext-link:hover {
+        color: var(--text-primary);
+        background-color: var(--bg-elevated);
+      }
+    }
+
+    /* Compact Ledger Table & Master File Matrix */
+    .table-wrap {
+      width: 100%;
+      overflow-x: auto;
+      border-radius: var(--r-md);
+      border: 1px solid var(--border-subtle);
+      background-color: var(--bg-surface);
+    }
+
+    table.data-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.875rem;
+      text-align: start;
+    }
+
+    .data-table th {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border-subtle);
+      background-color: var(--bg-elevated);
+      color: var(--text-secondary);
+      font-weight: 600;
+      font-size: 0.8125rem;
+      white-space: nowrap;
+    }
+
+    .data-table td {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border-subtle);
+      vertical-align: middle;
+    }
+
+    .data-table tr:last-child td {
+      border-bottom: 0;
+    }
+
+    @media (hover: hover) {
+      .data-table tbody tr:hover {
+        background-color: var(--bg-elevated);
+      }
+    }
+
+    .matrix-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 12px;
+      padding: 12px;
+      border-radius: var(--r-md);
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+    }
+
+    .empty-state {
+      padding: 48px 20px;
+      text-align: center;
+      border-radius: var(--r-md);
+      border: 1px dashed var(--border-control);
+      background-color: var(--bg-surface);
+      color: var(--text-secondary);
+    }
+
+    .empty-state h2 {
+      margin: 0 0 8px;
+      font-size: 1.125rem;
+      color: var(--text-primary);
+    }
+
+    .empty-state p {
+      margin: 0 auto;
+      max-width: 54ch;
+    }
+
+    /* ==========================================================================
+       File Vault Drawer (<dialog>)
+       ========================================================================== */
+    dialog.vault-dialog {
+      margin: 0 0 0 auto;
+      width: min(1040px, 100%);
+      max-width: 100%;
+      height: 100dvh;
+      max-height: 100dvh;
+      padding: 0;
+      border: 0;
+      border-inline-start: 1px solid var(--border-subtle);
+      background-color: var(--bg-canvas);
+      color: var(--text-primary);
+      box-shadow: var(--shadow-drawer);
+      overflow-y: auto;
+      overscroll-behavior: contain;
+    }
+
+    dialog.vault-dialog::backdrop {
+      background-color: rgba(8, 8, 10, 0.72);
+    }
+
+    .drawer-header {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 16px 20px;
+      background-color: var(--bg-surface);
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .drawer-title {
+      margin: 0 0 4px;
+      font-size: 1.25rem;
+      font-weight: 700;
+      line-height: 1.25;
+      overflow-wrap: break-word;
+    }
+
+    .drawer-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px 14px;
+      font-size: 0.8125rem;
+      color: var(--text-secondary);
+    }
+
+    .drawer-body {
+      padding: 18px 20px 32px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .preview-stage {
+      border-radius: var(--r-md);
+      border: 1px solid var(--border-subtle);
+      background-color: var(--bg-inset);
+      padding: 12px;
+    }
+
+    .preview-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+      font-size: 0.875rem;
+    }
+
+    .preview-video {
+      width: 100%;
+      max-height: 380px;
+      border-radius: var(--r-sm);
+      background-color: #000000;
+      display: block;
+    }
+
+    .preview-audio {
+      width: 100%;
+      display: block;
+    }
+
+    .preview-image {
+      max-width: 100%;
+      max-height: 360px;
+      border-radius: var(--r-sm);
+      display: block;
+      margin-inline: auto;
+      outline: 1px solid var(--img-inset-outline);
+      outline-offset: -1px;
+    }
+
+    .export-panel {
+      border-radius: var(--r-md);
+      border: 1px solid var(--border-subtle);
+      background-color: var(--bg-surface);
+      padding: 14px;
+    }
+
+    .code-box {
+      margin: 10px 0 0;
+      padding: 12px;
+      border-radius: var(--r-sm);
+      background-color: var(--bg-inset);
+      border: 1px solid var(--border-subtle);
+      font-family: var(--font-mono);
+      font-size: 0.8125rem;
+      line-height: 1.5;
+      overflow-x: auto;
+      max-height: 200px;
+      white-space: pre;
+      color: var(--text-primary);
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      inset-inline-end: 20px;
+      z-index: 300;
+      padding: 10px 16px;
+      border-radius: var(--r-sm);
+      background-color: var(--bg-elevated);
+      color: var(--text-primary);
+      border: 1px solid var(--border-strong);
+      box-shadow: var(--shadow-elevated);
+      font-size: 0.875rem;
+      font-weight: 500;
+      opacity: 0;
+      transform: translateY(8px);
+      pointer-events: none;
+      transition: opacity 150ms ease-out, transform 150ms ease-out;
+    }
+
+    .toast.is-visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .site-footer {
+      border-top: 1px solid var(--border-subtle);
+      padding-block: 20px;
+      color: var(--text-secondary);
+      font-size: 0.8125rem;
+    }
+
+    .footer-inner {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .manual-track-form {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) 110px auto;
+      gap: 8px;
+      align-items: center;
+    }
+
+    @media (max-width: 720px) {
+      .brand-note {
+        display: none;
+      }
+      .search-row,
+      .controls-row,
+      .manual-track-form {
+        grid-template-columns: 1fr;
+      }
+      .select-control,
+      .mini-input {
+        font-size: 1rem;
+      }
+      .result-card {
+        grid-template-columns: 1fr;
+      }
+      .thumb-wrap {
+        width: 100%;
+        max-width: 280px;
+      }
+      .rank-math {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    @media (max-width: 440px) {
+      .header-actions {
+        gap: 6px;
+      }
+      .btn-ghost {
+        padding: 6px 8px;
+      }
+      #themeLabel,
+      .hide-xs {
+        display: none;
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#mainContent">Skip to content</a>
+
+  <header class="site-header">
+    <div class="wrap header-inner">
+      <a class="brand" href="#top" id="top">
+        <svg class="brand-mark" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+          <rect x="2" y="3" width="24" height="22" rx="4" stroke="currentColor" stroke-width="1.75" />
+          <circle cx="10.5" cy="14" r="4.25" stroke="currentColor" stroke-width="1.75" />
+          <circle cx="10.5" cy="14" r="1.4" fill="var(--accent-text)" />
+          <path d="M17.5 10H22M17.5 14H22M17.5 18H21" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" />
+        </svg>
+        <span class="brand-name">VaultIndex</span>
+        <span class="brand-note">Archive.org search, ranker &amp; file scraper</span>
+      </a>
+
+      <div class="header-actions">
+        <button type="button" class="btn-ghost" id="bucketsBtn" aria-haspopup="dialog">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+            <path d="M4 6h16M4 12h16M4 18h10" stroke-linecap="round" />
+            <path d="M18 15v6M15 18h6" stroke-linecap="round" />
+          </svg>
+          <span>Buckets</span>
+          <span class="count-pill" id="bucketsCountBadge">0</span>
+        </button>
+
+        <button type="button" class="btn-ghost" id="savedQueueBtn" aria-haspopup="dialog">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+            <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
+          </svg>
+          <span class="hide-xs">Saved</span>
+          <span class="count-pill" id="savedCountBadge">0</span>
+        </button>
+
+        <button type="button" class="btn-ghost" id="themeToggleBtn" aria-label="Switch color theme">
+          <svg id="themeIcon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+            <circle cx="12" cy="12" r="4" />
+            <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41" stroke-linecap="round" />
+          </svg>
+          <span id="themeLabel">Paper mode</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main id="mainContent">
+    <section class="workbench" aria-labelledby="heroHeading">
+      <div class="wrap">
+        <div class="hero-head">
+          <h1 class="hero-title" id="heroHeading">Search, rank, and harvest the Internet Archive.</h1>
+          <p class="hero-lead">
+            Query Archive.org for movies, video, lossless audio, books, software, and subtitles—ranked transparently by title match, format quality, and downloads, with full file-level extraction.
+          </p>
+        </div>
+
+        <form class="search-shell" id="searchForm" novalidate>
+          <div class="search-row">
+            <div class="input-box">
+              <svg class="input-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+                <circle cx="11" cy="11" r="7" />
+                <path d="M20 20l-3.5-3.5" stroke-linecap="round" />
+              </svg>
+              <label class="sr-only" for="queryInput">Keywords, quoted phrase, or Archive.org item or collection URL</label>
+              <input
+                id="queryInput"
+                name="q"
+                class="search-input"
+                type="search"
+                autocomplete="off"
+                placeholder="Keywords (e.g. nosferatu 1922, grateful dead flac) or archive.org/details/..."
+              />
+              <button type="button" class="clear-btn" id="clearQueryBtn" aria-label="Clear search input" hidden>
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                  <path d="M18 6L6 18M6 6l12 12" stroke-linecap="round" />
+                </svg>
+              </button>
+            </div>
+
+            <button type="submit" class="btn-primary" id="searchSubmitBtn">
+              <span id="searchBtnLabel">Scrape &amp; Rank</span>
+            </button>
+          </div>
+
+          <div class="scope-strip">
+            <div class="scope-tabs" role="group" aria-label="Media category scope">
+              <button type="button" class="scope-btn" data-scope="all" aria-pressed="true">All Media</button>
+              <button type="button" class="scope-btn" data-scope="movies" aria-pressed="false">Movies &amp; Video</button>
+              <button type="button" class="scope-btn" data-scope="audio" aria-pressed="false">Audio &amp; Lossless</button>
+              <button type="button" class="scope-btn" data-scope="texts" aria-pressed="false">Books &amp; Texts</button>
+              <button type="button" class="scope-btn" data-scope="software" aria-pressed="false">Software &amp; ISOs</button>
+              <button type="button" class="scope-btn" data-scope="image" aria-pressed="false">Images &amp; Scans</button>
+              <button type="button" class="scope-btn" data-scope="data" aria-pressed="false">Web &amp; Data</button>
+            </div>
+          </div>
+
+          <div class="controls-row">
+            <div class="field-group">
+              <label class="field-label" for="sortSelect">Ranking order</label>
+              <select class="select-control" id="sortSelect">
+                <option value="composite">Composite Rank (Best Match)</option>
+                <option value="relevance">Title &amp; Keyword Match First</option>
+                <option value="quality">Best Format &amp; Fidelity First</option>
+                <option value="downloads">Most Downloaded</option>
+                <option value="rating">Highest Community Rating</option>
+                <option value="size">Largest Total Size</option>
+                <option value="formats">Most Available Formats</option>
+                <option value="year_desc">Year (Newest First)</option>
+                <option value="year_asc">Year (Oldest First)</option>
+              </select>
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="qualitySelect">Format preset</label>
+              <select class="select-control" id="qualitySelect">
+                <option value="any">All Formats &amp; Files</option>
+                <option value="hd_video">HD Video (MKV, MP4, H.264)</option>
+                <option value="lossless_audio">Lossless Audio (FLAC, WAV, SHN)</option>
+                <option value="std_audio">Standard Audio (MP3, Ogg, M4A)</option>
+                <option value="subtitles">Subtitles &amp; Captions</option>
+                <option value="rich_multi">Multi-Format Rich (4+ formats)</option>
+              </select>
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="depthSelect">Scrape pool depth</label>
+              <select class="select-control" id="depthSelect">
+                <option value="standard">Standard (~120 items)</option>
+                <option value="deep">Deep Scrape (~250+ items)</option>
+              </select>
+            </div>
+
+            <div class="field-group">
+              <label class="field-label" for="minDownloadsSelect">Minimum downloads</label>
+              <select class="select-control" id="minDownloadsSelect">
+                <option value="0">Any downloads</option>
+                <option value="50">50+ downloads</option>
+                <option value="500">500+ downloads</option>
+                <option value="5000">5,000+ downloads</option>
+              </select>
+            </div>
+
+            <div class="field-group">
+              <span class="field-label">Year range</span>
+              <div class="year-pair">
+                <label class="sr-only" for="yearFrom">From year</label>
+                <input class="mini-input tabular" id="yearFrom" type="number" min="1800" max="2030" placeholder="From" />
+                <span aria-hidden="true">–</span>
+                <label class="sr-only" for="yearTo">To year</label>
+                <input class="mini-input tabular" id="yearTo" type="number" min="1800" max="2030" placeholder="To" />
+              </div>
+            </div>
+          </div>
+
+          <div class="quick-row">
+            <span class="quick-label">Try live queries:</span>
+            <button type="button" class="chip-btn" data-preset-q="nosferatu 1922" data-preset-scope="movies">Nosferatu (1922)</button>
+            <button type="button" class="chip-btn" data-preset-q="charlie chaplin" data-preset-scope="movies">Charlie Chaplin</button>
+            <button type="button" class="chip-btn" data-preset-q="grateful dead 1977" data-preset-scope="audio">Grateful Dead 1977</button>
+            <button type="button" class="chip-btn" data-preset-q="beethoven symphony 9" data-preset-scope="audio">Beethoven Symphony 9</button>
+            <button type="button" class="chip-btn" data-preset-q="apollo 11" data-preset-scope="all">Apollo 11</button>
+            <button type="button" class="chip-btn" data-preset-q="metropolis" data-preset-scope="movies">Metropolis</button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- Live Status Announcement Region -->
+    <div class="sr-only" role="status" aria-live="polite" id="liveStatus"></div>
+
+    <!-- Telemetry & Format Diagram Strip -->
+    <section class="telemetry-section" id="telemetrySection" hidden aria-label="Archive harvest summary">
+      <div class="wrap">
+        <div class="telemetry-top">
+          <div class="telemetry-stats">
+            <div class="stat-item">
+              <span class="stat-val" id="statFound">0</span>
+              <span class="stat-key">matched in Archive.org</span>
+            </div>
+            <div class="stat-item">
+              <span class="stat-val" id="statRanked">0</span>
+              <span class="stat-key">unique items ranked</span>
+            </div>
+            <div class="stat-item">
+              <span class="stat-val" id="statVisible">0</span>
+              <span class="stat-key">after filters</span>
+            </div>
+            <div class="stat-item">
+              <span class="stat-val" id="statLatency">—</span>
+              <span class="stat-key">query time</span>
+            </div>
+          </div>
+
+          <div class="batch-actions">
+            <button type="button" class="btn-secondary" id="batchScrape10Btn">Batch scrape top 10 items' files</button>
+            <button type="button" class="btn-secondary" id="batchScrape25Btn">Batch scrape top 25</button>
+            <button type="button" class="btn-ghost" id="exportItemsCsvBtn">Export ranked CSV</button>
+          </div>
+        </div>
+
+        <div class="harvest-diagram" id="harvestDiagram">
+          <div class="diagram-head">
+            <span>Media distribution across ranked candidates (click a category to filter)</span>
+            <div class="diagram-legend" id="diagramLegend"></div>
+          </div>
+          <svg id="mediaBarSvg" width="100%" height="14" viewBox="0 0 1000 14" preserveAspectRatio="none" role="img" aria-label="Media type distribution bar"></svg>
+        </div>
+
+        <div class="format-strip" id="formatFacetStrip" aria-label="Discovered file formats"></div>
+
+        <div class="progress-bar-wrap" id="batchProgressWrap" hidden>
+          <span id="batchProgressText" class="tabular">Scraping item metadata…</span>
+          <div class="progress-track" aria-hidden="true">
+            <div class="progress-fill" id="batchProgressFill"></div>
+          </div>
+          <button type="button" class="btn-ghost" id="abortBatchBtn">Stop scrape</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Main Results Stage -->
+    <section class="results-section" aria-label="Search results and scraped files">
+      <div class="wrap">
+        <div class="stage-toolbar" id="stageToolbar" hidden>
+          <div class="view-tabs" role="tablist" aria-label="Result view mode">
+            <button type="button" class="view-tab" role="tab" id="tabCards" aria-selected="true" data-view="cards">Ranked Cards</button>
+            <button type="button" class="view-tab" role="tab" id="tabLedger" aria-selected="false" data-view="ledger">Compact Ledger</button>
+            <button type="button" class="view-tab" role="tab" id="tabMatrix" aria-selected="false" data-view="matrix">
+              Master File Matrix (<span id="matrixCount">0</span>)
+            </button>
+          </div>
+
+          <div class="header-actions">
+            <label class="chip-btn" style="cursor: pointer;">
+              <input type="checkbox" id="showMathToggle" checked style="accent-color: var(--accent-solid);" />
+              <span>Show rank breakdown</span>
+            </label>
+            <button type="button" class="btn-ghost" id="resetFiltersBtn" hidden>Reset facet filters</button>
+          </div>
+        </div>
+
+        <div id="resultsContainer">
+          <div class="empty-state">
+            <h2>Ready to search Archive.org</h2>
+            <p>
+              Enter keywords above—or paste any <span class="mono">archive.org/details/…</span> item or collection link—to rank matching uploads and inspect every downloadable video, audio, subtitle, and archive file inside.
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="wrap footer-inner">
+      <span>VaultIndex queries live public endpoints on Archive.org (<span class="mono">advancedsearch.php</span>, <span class="mono">scrape</span>, and <span class="mono">metadata</span>).</span>
+      <span>Works standalone from disk (<span class="mono">file://</span> via CORS + JSONP) or over HTTP.</span>
+    </div>
+  </footer>
+
+  <!-- File Vault Drawer (<dialog>) -->
+  <dialog class="vault-dialog" id="vaultDialog" aria-labelledby="vaultTitle">
+    <div class="drawer-header">
+      <div style="min-width: 0;">
+        <h2 class="drawer-title" id="vaultTitle">Item File Vault</h2>
+        <div class="drawer-meta" id="vaultMeta"></div>
+      </div>
+      <div class="header-actions">
+        <a class="btn-ghost" id="vaultExternalLink" href="#" target="_blank" rel="noopener noreferrer">Open on Archive.org</a>
+        <button type="button" class="btn-secondary" id="closeVaultBtn" aria-label="Close file vault">Close</button>
+      </div>
+    </div>
+
+    <div class="drawer-body" id="vaultBody"></div>
+  </dialog>
+
+  <!-- Saved Vault Queue Drawer (<dialog>) -->
+  <dialog class="vault-dialog" id="queueDialog" aria-labelledby="queueTitle">
+    <div class="drawer-header">
+      <div style="min-width: 0;">
+        <h2 class="drawer-title" id="queueTitle">Saved Vault Queue</h2>
+        <div class="drawer-meta">Bookmarked Archive.org items preserved locally across searches.</div>
+      </div>
+      <div class="header-actions">
+        <button type="button" class="btn-ghost" id="clearQueueBtn">Clear all</button>
+        <button type="button" class="btn-secondary" id="closeQueueBtn" aria-label="Close saved vault">Close</button>
+      </div>
+    </div>
+    <div class="drawer-body" id="queueBody"></div>
+  </dialog>
+
+  <!-- Playlist Buckets & M3U/M3U8 Studio Drawer (<dialog>) -->
+  <dialog class="vault-dialog" id="bucketsDialog" aria-labelledby="bucketsTitle">
+    <div class="drawer-header">
+      <div style="min-width: 0;">
+        <h2 class="drawer-title" id="bucketsTitle">Stream Buckets &amp; M3U8 Playlists</h2>
+        <div class="drawer-meta">Collect direct Archive.org streams into playlists and export as .m3u, .m3u8, or live HTTP links for VLC &amp; Kodi.</div>
+      </div>
+      <div class="header-actions">
+        <button type="button" class="btn-secondary" id="closeBucketsBtn" aria-label="Close stream buckets">Close</button>
+      </div>
+    </div>
+    <div class="drawer-body" id="bucketsBody"></div>
+  </dialog>
+
+  <div class="toast" id="toastEl" role="status" aria-live="polite"></div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      /* ======================================================================
+         Constants & Format Classifiers
+         ====================================================================== */
+      const HIGH_QUALITY_VIDEO_FORMATS = new Set([
+        'Matroska', 'h.264 HD', 'h.264', 'MPEG4', 'MPEG2', 'QuickTime', 'AVI',
+        'WebM', 'Motion JPEG', 'Apple ProRes', 'DV', 'Cinepack'
+      ]);
+
+      const LOSSLESS_AUDIO_FORMATS = new Set([
+        '24bit Flac', 'FLAC', 'Flac', 'WAVE', 'Shorten', 'SHN', 'Apple Lossless', 'AIFF', 'APE', 'WavPack'
+      ]);
+
+      const STANDARD_AUDIO_FORMATS = new Set([
+        'VBR MP3', 'MP3', '128Kbps MP3', '64Kbps MP3', 'Ogg Vorbis', 'AAC', 'M4A', 'Opus'
+      ]);
+
+      const SUBTITLE_FORMATS = new Set([
+        'SubRip', 'WebVTT', 'Closed Caption Text', 'SubViewer', 'SubStation Alpha'
+      ]);
+
+      const METADATA_FORMATS = new Set([
+        'Metadata', 'Archive BitTorrent', 'Item Tile', 'Thumbnail', 'Animated GIF',
+        'Columbia Peaks', 'Essentia High GGauss', 'Essentia Low GGauss', 'Essentia High GZ', 'Essentia Low GZ',
+        'Flac FingerPrint', 'Checksums', 'Spectrogram', 'JPEG Thumb', 'Single Page Processed JPEG',
+        'Cloth Cover Detection Log', 'OCR Page Index', 'Page Numbers JSON', 'Scandata',
+        'Single Page Processed JP2 ZIP', 'Djvu XML', 'Video Index', 'ASR', 'JSON', 'Unknown'
+      ]);
+
+      const TRUSTED_COLLECTIONS = new Set([
+        'feature_films', 'opensource_movies', 'prelinger', 'film_noir',
+        'animationandcartoons', 'classic_tv', 'moviesandfilms', 'silent_films',
+        'etree', 'audio_music', 'librivoxaudio', 'opensource_audio', 'netlabels',
+        '78rpm', 'radioprograms', 'nasa', 'smithsonian', 'gutenberg', 'americana'
+      ]);
+
+      const MEDIA_COLORS = {
+        movies: 'var(--accent-solid)',
+        audio: 'var(--status-success-text)',
+        etree: 'var(--status-success-text)',
+        texts: 'var(--status-warn-text)',
+        software: 'var(--status-info-text)',
+        image: '#b388ff',
+        data: '#8fa3b0',
+        other: 'var(--border-strong)'
+      };
+
+      /* ======================================================================
+         Application State
+         ====================================================================== */
+      const state = {
+        query: '',
+        scope: 'all',
+        sort: 'composite',
+        qualityPreset: 'any',
+        depth: 'standard',
+        minDownloads: 0,
+        yearFrom: '',
+        yearTo: '',
+        activeFormatFilter: null,
+        activeMediaFacet: null,
+        viewMode: 'cards', // 'cards' | 'ledger' | 'matrix'
+        showMath: true,
+        numFound: 0,
+        latencyMs: 0,
+        rawDocs: [],
+        rankedItems: [],
+        visibleItems: [],
+        metadataCache: new Map(),
+        scrapedFiles: [],
+        matrixFilter: {
+          category: 'all',
+          format: 'all',
+          originalsOnly: false,
+          text: '',
+          sort: 'item_rank'
+        },
+        selectedMatrixKeys: new Set(),
+        batchAbortController: null,
+        batchRunning: false,
+        savedItems: loadSavedItems(),
+        buckets: loadBuckets(),
+        activeBucketId: loadActiveBucketId(),
+        bucketExportFormat: 'm3u8',
+        bucketRenameOpen: false,
+        bucketNewOpen: false,
+        localServerInfo: null,
+        publishedUrls: {},
+        activeVaultId: null,
+        vaultFilter: {
+          category: 'all',
+          originalsOnly: false,
+          text: ''
+        },
+        vaultSelectedFiles: new Set(),
+        vaultExportMode: 'urls'
+      };
+
+      /* ======================================================================
+         DOM References
+         ========================================================================== */
+      const el = {
+        html: document.documentElement,
+        themeToggleBtn: document.getElementById('themeToggleBtn'),
+        themeLabel: document.getElementById('themeLabel'),
+        bucketsBtn: document.getElementById('bucketsBtn'),
+        bucketsCountBadge: document.getElementById('bucketsCountBadge'),
+        savedQueueBtn: document.getElementById('savedQueueBtn'),
+        savedCountBadge: document.getElementById('savedCountBadge'),
+        searchForm: document.getElementById('searchForm'),
+        queryInput: document.getElementById('queryInput'),
+        clearQueryBtn: document.getElementById('clearQueryBtn'),
+        searchSubmitBtn: document.getElementById('searchSubmitBtn'),
+        searchBtnLabel: document.getElementById('searchBtnLabel'),
+        sortSelect: document.getElementById('sortSelect'),
+        qualitySelect: document.getElementById('qualitySelect'),
+        depthSelect: document.getElementById('depthSelect'),
+        minDownloadsSelect: document.getElementById('minDownloadsSelect'),
+        yearFrom: document.getElementById('yearFrom'),
+        yearTo: document.getElementById('yearTo'),
+        liveStatus: document.getElementById('liveStatus'),
+        telemetrySection: document.getElementById('telemetrySection'),
+        statFound: document.getElementById('statFound'),
+        statRanked: document.getElementById('statRanked'),
+        statVisible: document.getElementById('statVisible'),
+        statLatency: document.getElementById('statLatency'),
+        diagramLegend: document.getElementById('diagramLegend'),
+        mediaBarSvg: document.getElementById('mediaBarSvg'),
+        formatFacetStrip: document.getElementById('formatFacetStrip'),
+        batchScrape10Btn: document.getElementById('batchScrape10Btn'),
+        batchScrape25Btn: document.getElementById('batchScrape25Btn'),
+        exportItemsCsvBtn: document.getElementById('exportItemsCsvBtn'),
+        batchProgressWrap: document.getElementById('batchProgressWrap'),
+        batchProgressText: document.getElementById('batchProgressText'),
+        batchProgressFill: document.getElementById('batchProgressFill'),
+        abortBatchBtn: document.getElementById('abortBatchBtn'),
+        stageToolbar: document.getElementById('stageToolbar'),
+        tabCards: document.getElementById('tabCards'),
+        tabLedger: document.getElementById('tabLedger'),
+        tabMatrix: document.getElementById('tabMatrix'),
+        matrixCount: document.getElementById('matrixCount'),
+        showMathToggle: document.getElementById('showMathToggle'),
+        resetFiltersBtn: document.getElementById('resetFiltersBtn'),
+        resultsContainer: document.getElementById('resultsContainer'),
+        vaultDialog: document.getElementById('vaultDialog'),
+        vaultTitle: document.getElementById('vaultTitle'),
+        vaultMeta: document.getElementById('vaultMeta'),
+        vaultExternalLink: document.getElementById('vaultExternalLink'),
+        closeVaultBtn: document.getElementById('closeVaultBtn'),
+        vaultBody: document.getElementById('vaultBody'),
+        queueDialog: document.getElementById('queueDialog'),
+        queueBody: document.getElementById('queueBody'),
+        clearQueueBtn: document.getElementById('clearQueueBtn'),
+        closeQueueBtn: document.getElementById('closeQueueBtn'),
+        bucketsDialog: document.getElementById('bucketsDialog'),
+        bucketsBody: document.getElementById('bucketsBody'),
+        closeBucketsBtn: document.getElementById('closeBucketsBtn'),
+        toastEl: document.getElementById('toastEl')
+      };
+
+      /* ======================================================================
+         Helpers: Formatting, Escaping, Storage, Toast
+         ====================================================================== */
+      function escapeHtml(str) {
+        if (str === null || str === undefined) return '';
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function normalizeStr(val) {
+        if (Array.isArray(val)) return val.map(v => String(v)).join(', ');
+        if (val === null || val === undefined) return '';
+        return String(val);
+      }
+
+      function toArray(val) {
+        if (!val) return [];
+        return Array.isArray(val) ? val : [val];
+      }
+
+      function formatNumber(n) {
+        const num = Number(n) || 0;
+        return new Intl.NumberFormat('en-US').format(num);
+      }
+
+      function formatCompactNumber(n) {
+        const num = Number(n) || 0;
+        if (num >= 1_000_000) return `${(num / 1_000_000).toFixed(1)}M`;
+        if (num >= 1_000) return `${(num / 1_000).toFixed(1)}K`;
+        return String(num);
+      }
+
+      function formatBytes(bytes) {
+        const b = Number(bytes);
+        if (!Number.isFinite(b) || b <= 0) return '—';
+        const units = ['B', 'KB', 'MB', 'GB', 'TB'];
+        let idx = 0;
+        let val = b;
+        while (val >= 1024 && idx < units.length - 1) {
+          val /= 1024;
+          idx++;
+        }
+        return `${val >= 100 || idx === 0 ? val.toFixed(0) : val.toFixed(2)} ${units[idx]}`;
+      }
+
+      function formatDuration(len) {
+        if (!len) return '';
+        const str = String(len).trim();
+        if (str.includes(':')) return str;
+        const sec = Math.round(Number(str));
+        if (!Number.isFinite(sec) || sec <= 0) return '';
+        const h = Math.floor(sec / 3600);
+        const m = Math.floor((sec % 3600) / 60);
+        const s = sec % 60;
+        if (h > 0) return `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+        return `${m}:${String(s).padStart(2, '0')}`;
+      }
+
+      function buildDownloadUrl(identifier, fileName) {
+        const safePath = String(fileName)
+          .split('/')
+          .map(seg => encodeURIComponent(seg))
+          .join('/');
+        return `https://archive.org/download/${encodeURIComponent(identifier)}/${safePath}`;
+      }
+
+      let toastTimer = null;
+      function showToast(msg) {
+        el.toastEl.textContent = msg;
+        el.toastEl.classList.add('is-visible');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          el.toastEl.classList.remove('is-visible');
+        }, 2600);
+      }
+
+      function announce(msg) {
+        el.liveStatus.textContent = msg;
+      }
+
+      async function copyText(text, label = 'Copied to clipboard') {
+        try {
+          await navigator.clipboard.writeText(text);
+          showToast(label);
+        } catch {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          ta.remove();
+          showToast(label);
+        }
+      }
+
+      function triggerDownloadFile(filename, content, mimeType = 'text/plain;charset=utf-8') {
+        const blob = new Blob([content], { type: mimeType });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+
+      function loadSavedItems() {
+        try {
+          const raw = localStorage.getItem('vaultindex_saved_v1');
+          const parsed = raw ? JSON.parse(raw) : [];
+          return Array.isArray(parsed) ? parsed : [];
+        } catch {
+          return [];
+        }
+      }
+
+      function persistSavedItems() {
+        try {
+          localStorage.setItem('vaultindex_saved_v1', JSON.stringify(state.savedItems));
+        } catch {
+          // Ignore storage quota errors
+        }
+        el.savedCountBadge.textContent = String(state.savedItems.length);
+      }
+
+      function slugifyBucketName(name) {
+        const s = String(name || '')
+          .toLowerCase()
+          .replace(/[^a-z0-9_-]+/g, '-')
+          .replace(/^[-_]+|[-_]+$/g, '')
+          .slice(0, 80);
+        return s || 'vault-playlist';
+      }
+
+      function loadBuckets() {
+        try {
+          const raw = localStorage.getItem('vaultindex_buckets_v1');
+          const parsed = raw ? JSON.parse(raw) : null;
+          if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        } catch {}
+        return [{ id: 'default', name: 'My Stream Bucket', slug: 'my-stream-bucket', tracks: [] }];
+      }
+
+      function loadActiveBucketId() {
+        try {
+          return localStorage.getItem('vaultindex_active_bucket_v1') || 'default';
+        } catch {
+          return 'default';
+        }
+      }
+
+      function getActiveBucket() {
+        let b = state.buckets.find(x => x.id === state.activeBucketId);
+        if (!b) {
+          b = state.buckets[0];
+          if (b) state.activeBucketId = b.id;
+        }
+        return b;
+      }
+
+      function persistBuckets() {
+        try {
+          localStorage.setItem('vaultindex_buckets_v1', JSON.stringify(state.buckets));
+          localStorage.setItem('vaultindex_active_bucket_v1', state.activeBucketId);
+        } catch {}
+        const totalTracks = state.buckets.reduce((acc, b) => acc + (b.tracks?.length || 0), 0);
+        if (el.bucketsCountBadge) el.bucketsCountBadge.textContent = String(totalTracks);
+      }
+
+      function parseDurationToSeconds(len) {
+        if (len === null || len === undefined || len === '') return -1;
+        if (typeof len === 'number' && Number.isFinite(len)) return Math.max(-1, Math.round(len));
+        const str = String(len).trim();
+        if (str.includes(':')) {
+          const parts = str.split(':').map(Number);
+          if (parts.some(Number.isNaN)) return -1;
+          if (parts.length === 3) return parts[0] * 3600 + parts[1] * 60 + Math.round(parts[2]);
+          if (parts.length === 2) return parts[0] * 60 + Math.round(parts[1]);
+        }
+        const n = Number(str);
+        return Number.isFinite(n) && n > 0 ? Math.round(n) : -1;
+      }
+
+      /* ======================================================================
+         Theme Switcher (Suppress transitions for 1 frame per better-motion)
+         ========================================================================== */
+      function applyTheme(theme) {
+        el.html.setAttribute('data-theme-switching', 'true');
+        el.html.setAttribute('data-theme', theme);
+        el.themeLabel.textContent = theme === 'dark' ? 'Paper mode' : 'Dark room';
+        try {
+          localStorage.setItem('vaultindex_theme', theme);
+        } catch {}
+        requestAnimationFrame(() => {
+          void document.body.offsetHeight;
+          requestAnimationFrame(() => {
+            el.html.removeAttribute('data-theme-switching');
+          });
+        });
+      }
+
+      try {
+        const savedTheme = localStorage.getItem('vaultindex_theme');
+        if (savedTheme === 'paper' || savedTheme === 'dark') {
+          el.html.setAttribute('data-theme', savedTheme);
+          el.themeLabel.textContent = savedTheme === 'dark' ? 'Paper mode' : 'Dark room';
+        }
+      } catch {}
+
+      /* ======================================================================
+         Archive.org Network Layer (CORS fetch + JSONP fallback for file://)
+         ========================================================================== */
+      let jsonpSeq = 0;
+      function fetchJsonp(url, timeoutMs = 15000) {
+        return new Promise((resolve, reject) => {
+          const cbName = `__vaultJsonp_${Date.now()}_${++jsonpSeq}`;
+          const sep = url.includes('?') ? '&' : '?';
+          const script = document.createElement('script');
+          let settled = false;
+
+          const cleanup = () => {
+            try { delete window[cbName]; } catch { window[cbName] = undefined; }
+            if (script.parentNode) script.parentNode.removeChild(script);
+          };
+
+          const timer = setTimeout(() => {
+            if (settled) return;
+            settled = true;
+            cleanup();
+            reject(new Error('Archive.org JSONP request timed out'));
+          }, timeoutMs);
+
+          window[cbName] = (payload) => {
+            if (settled) return;
+            settled = true;
+            clearTimeout(timer);
+            cleanup();
+            resolve(payload);
+          };
+
+          script.onerror = () => {
+            if (settled) return;
+            settled = true;
+            clearTimeout(timer);
+            cleanup();
+            reject(new Error('Failed loading Archive.org script response'));
+          };
+
+          script.src = `${url}${sep}callback=${encodeURIComponent(cbName)}`;
+          document.head.appendChild(script);
+        });
+      }
+
+      async function fetchJsonResilient(url, { signal, preferJsonpOnFile = false } = {}) {
+        const isFileOrigin = window.location.protocol === 'file:';
+        if (isFileOrigin && preferJsonpOnFile) {
+          return fetchJsonp(url);
+        }
+        try {
+          const res = await fetch(url, { signal });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          return await res.json();
+        } catch (err) {
+          if (err && err.name === 'AbortError') throw err;
+          // Fallback to JSONP when file:// sends Origin: null on /metadata/{id}
+          return fetchJsonp(url);
+        }
+      }
+
+      async function fetchItemMetadata(identifier, signal) {
+        if (state.metadataCache.has(identifier)) {
+          return state.metadataCache.get(identifier);
+        }
+        const url = `https://archive.org/metadata/${encodeURIComponent(identifier)}`;
+        const data = await fetchJsonResilient(url, { signal, preferJsonpOnFile: true });
+        if (!data || data.error || data.is_dark) {
+          throw new Error(data?.error || 'Item is dark or unavailable on Archive.org');
+        }
+        state.metadataCache.set(identifier, data);
+        return data;
+      }
+
+      /* ======================================================================
+         Query Parser & Multi-Pool Solr Acquisition
+         ====================================================================== */
+      function detectArchiveTarget(rawInput) {
+        const trimmed = rawInput.trim();
+        const userMatch = trimmed.match(/archive\.org\/details\/@([^/?#\s]+)/i);
+        if (userMatch) return { type: 'keywords', query: `uploader:(${decodeURIComponent(userMatch[1])})` };
+        const urlMatch = trimmed.match(/archive\.org\/(?:details|metadata|download)\/([^/?#\s]+)/i);
+        if (urlMatch) return { type: 'identifier', id: decodeURIComponent(urlMatch[1]) };
+        const prefixMatch = trimmed.match(/^id:([^\s]+)$/i);
+        if (prefixMatch) return { type: 'identifier', id: prefixMatch[1] };
+        const colMatch = trimmed.match(/^collection:([^\s]+)$/i);
+        if (colMatch) return { type: 'collection', id: colMatch[1] };
+        return { type: 'keywords', query: trimmed };
+      }
+
+      function tokenizeQuery(q) {
+        const cleaned = q
+          .replace(/["'()]/g, ' ')
+          .replace(/\b(AND|OR|NOT)\b/gi, ' ')
+          .toLowerCase();
+        return [...new Set(cleaned.split(/[^a-z0-9\u00c0-\u024f]+/i).filter(t => t.length >= 2))];
+      }
+
+      function hasAdvancedOperators(q) {
+        return /[:()"]|\b(AND|OR|NOT)\b/.test(q) || /(^|\s)-[a-z0-9]/i.test(q);
+      }
+
+      function buildScopeClause(scope) {
+        switch (scope) {
+          case 'movies': return 'mediatype:(movies)';
+          case 'audio': return 'mediatype:(audio OR etree)';
+          case 'texts': return 'mediatype:(texts)';
+          case 'software': return 'mediatype:(software)';
+          case 'image': return 'mediatype:(image)';
+          case 'data': return 'mediatype:(data OR web)';
+          default: return '';
+        }
+      }
+
+      function buildFilterClauses() {
+        const clauses = [];
+        const scopeClause = buildScopeClause(state.scope);
+        if (scopeClause) clauses.push(scopeClause);
+
+        const yf = state.yearFrom.trim();
+        const yt = state.yearTo.trim();
+        if (yf || yt) {
+          clauses.push(`year:[${yf || '*'} TO ${yt || '*'}]`);
+        }
+
+        if (state.qualityPreset === 'hd_video') {
+          clauses.push('format:(Matroska OR "h.264 HD" OR MPEG4 OR "h.264" OR QuickTime OR AVI OR WebM)');
+        } else if (state.qualityPreset === 'lossless_audio') {
+          clauses.push('format:(FLAC OR "24bit Flac" OR WAVE OR Shorten OR SHN OR "Apple Lossless" OR AIFF)');
+        } else if (state.qualityPreset === 'std_audio') {
+          clauses.push('format:("VBR MP3" OR MP3 OR "Ogg Vorbis" OR AAC OR M4A)');
+        } else if (state.qualityPreset === 'subtitles') {
+          clauses.push('format:(SubRip OR WebVTT OR "Closed Caption Text" OR SRT)');
+        }
+        return clauses;
+      }
+
+      function buildSearchUrl(qStr, rows, sort = '') {
+        const fields = [
+          'identifier', 'title', 'mediatype', 'downloads', 'format',
+          'item_size', 'year', 'date', 'creator', 'subject',
+          'description', 'collection', 'avg_rating', 'num_reviews', 'btih'
+        ];
+        const params = new URLSearchParams();
+        params.set('q', qStr);
+        fields.forEach(f => params.append('fl[]', f));
+        if (sort) params.append('sort[]', sort);
+        params.set('rows', String(rows));
+        params.set('output', 'json');
+        return `https://archive.org/advancedsearch.php?${params.toString()}`;
+      }
+
+      async function runArchiveSearch(rawQuery) {
+        const target = detectArchiveTarget(rawQuery);
+        const startTime = performance.now();
+
+        if (target.type === 'identifier') {
+          // Inspect direct item or check if it's a collection
+          try {
+            const meta = await fetchItemMetadata(target.id);
+            const md = meta.metadata || {};
+            if (md.mediatype === 'collection') {
+              return runCollectionSearch(target.id, startTime);
+            }
+            const doc = {
+              identifier: md.identifier || target.id,
+              title: normalizeStr(md.title) || target.id,
+              mediatype: md.mediatype || 'other',
+              downloads: Number(md.downloads) || 0,
+              format: [...new Set((meta.files || []).map(f => f.format).filter(Boolean))],
+              item_size: Number(meta.item_size) || 0,
+              year: md.year || '',
+              creator: md.creator || '',
+              subject: md.subject || [],
+              description: md.description || '',
+              collection: toArray(md.collection),
+              avg_rating: Number(md.avg_rating) || 0,
+              num_reviews: Number(md.num_reviews) || 0
+            };
+            state.numFound = 1;
+            state.latencyMs = Math.round(performance.now() - startTime);
+            state.rawDocs = [doc];
+            recalculateRankAndRender();
+            openVaultDrawer(doc.identifier);
+            return;
+          } catch (err) {
+            throw new Error(`Could not inspect Archive.org item "${target.id}": ${err.message}`);
+          }
+        }
+
+        if (target.type === 'collection') {
+          return runCollectionSearch(target.id, startTime);
+        }
+
+        // Standard keyword search: build 3 complementary Solr candidate pools
+        const filters = buildFilterClauses();
+        const filterSuffix = filters.length ? ` AND ${filters.join(' AND ')}` : '';
+        const tokens = tokenizeQuery(rawQuery);
+        const isAdvanced = hasAdvancedOperators(rawQuery);
+        const isDeep = state.depth === 'deep';
+
+        let titleClause = '';
+        let weightedClause = '';
+        let broadClause = '';
+
+        if (isAdvanced || tokens.length === 0) {
+          weightedClause = `(${rawQuery})${filterSuffix}`;
+          broadClause = `(${rawQuery})${filterSuffix}`;
+        } else {
+          const nonYearTokens = tokens.filter(t => !/^(18|19|20)\d{2}$/.test(t));
+          const yearTokens = tokens.filter(t => /^(18|19|20)\d{2}$/.test(t));
+          const titleTokens = nonYearTokens.length ? nonYearTokens : tokens;
+
+          const titleAnd = titleTokens.map(t => escapeSolrToken(t)).join(' AND ');
+          const allAnd = tokens.map(t => escapeSolrToken(t)).join(' AND ');
+          const titlePhrase = titleTokens.length > 1 ? `"${titleTokens.join(' ')}"` : escapeSolrToken(titleTokens[0]);
+          const yearFilter = yearTokens.length
+            ? ` AND (${yearTokens.map(y => `title:${y} OR year:${y}`).join(' AND ')})`
+            : '';
+
+          titleClause = `title:(${titleAnd})${yearFilter}${filterSuffix}`;
+          weightedClause = `(title:(${titlePhrase})^14 OR title:(${titleAnd})^9 OR identifier:(${titleAnd})^6 OR creator:(${titleAnd})^3 OR subject:(${titleAnd})^2 OR (${allAnd}))${yearFilter}${filterSuffix}`;
+          broadClause = `(${titleAnd})${yearFilter}${filterSuffix}`;
+        }
+
+        const requests = [];
+        if (titleClause) {
+          requests.push(fetchJsonResilient(buildSearchUrl(titleClause, isDeep ? 80 : 50, 'downloads desc')));
+        }
+        requests.push(fetchJsonResilient(buildSearchUrl(weightedClause, isDeep ? 75 : 50, '')));
+        requests.push(fetchJsonResilient(buildSearchUrl(broadClause, isDeep ? 70 : 45, 'downloads desc')));
+
+        if (isDeep) {
+          const scrapeFields = 'identifier,title,mediatype,downloads,format,item_size,year,creator,collection,avg_rating,num_reviews';
+          const scrapeQ = titleClause || broadClause;
+          const scrapeUrl = `https://archive.org/services/search/v1/scrape?q=${encodeURIComponent(scrapeQ)}&fields=${encodeURIComponent(scrapeFields)}&count=100`;
+          requests.push(fetchJsonResilient(scrapeUrl).catch(() => null));
+        }
+
+        const settled = await Promise.allSettled(requests);
+        const merged = new Map();
+        let maxFound = 0;
+
+        for (const res of settled) {
+          if (res.status !== 'fulfilled' || !res.value) continue;
+          const payload = res.value;
+          if (payload.response && Array.isArray(payload.response.docs)) {
+            maxFound = Math.max(maxFound, Number(payload.response.numFound) || 0);
+            for (const doc of payload.response.docs) {
+              if (doc && doc.identifier && !merged.has(doc.identifier)) {
+                merged.set(doc.identifier, doc);
+              }
+            }
+          } else if (Array.isArray(payload.items)) {
+            maxFound = Math.max(maxFound, Number(payload.total) || payload.items.length);
+            for (const doc of payload.items) {
+              if (doc && doc.identifier && !merged.has(doc.identifier)) {
+                merged.set(doc.identifier, doc);
+              }
+            }
+          }
+        }
+
+        if (merged.size === 0 && maxFound === 0) {
+          const firstErr = settled.find(s => s.status === 'rejected');
+          if (firstErr) throw firstErr.reason;
+        }
+
+        state.numFound = maxFound || merged.size;
+        state.latencyMs = Math.round(performance.now() - startTime);
+        state.rawDocs = [...merged.values()];
+        state.activeFormatFilter = null;
+        state.activeMediaFacet = null;
+        recalculateRankAndRender();
+      }
+
+      async function runCollectionSearch(collectionId, startTime) {
+        const filters = buildFilterClauses();
+        const extra = filters.length ? ` AND ${filters.join(' AND ')}` : '';
+        const q = `collection:(${escapeSolrToken(collectionId)})${extra}`;
+        const rows = state.depth === 'deep' ? 120 : 75;
+        const data = await fetchJsonResilient(buildSearchUrl(q, rows, 'downloads desc'));
+        const docs = data?.response?.docs || [];
+        state.numFound = Number(data?.response?.numFound) || docs.length;
+        state.latencyMs = Math.round(performance.now() - startTime);
+        state.rawDocs = docs;
+        state.activeFormatFilter = null;
+        state.activeMediaFacet = null;
+        recalculateRankAndRender();
+      }
+
+      function escapeSolrToken(t) {
+        return t.replace(/([+\-&|!(){}[\]^"~*?:\\/])/g, '\\$1');
+      }
+
+      /* ======================================================================
+         Transparent Multi-Signal Ranking Engine (0–100)
+         ====================================================================== */
+      function scoreArchiveItem(doc, queryStr) {
+        const tokens = tokenizeQuery(queryStr);
+        const nonYearTokens = tokens.filter(t => !/^(18|19|20)\d{2}$/.test(t));
+        const yearTokens = tokens.filter(t => /^(18|19|20)\d{2}$/.test(t));
+
+        const title = normalizeStr(doc.title).toLowerCase();
+        const identifier = String(doc.identifier || '').toLowerCase();
+        const creator = normalizeStr(doc.creator).toLowerCase();
+        const subject = normalizeStr(doc.subject).toLowerCase();
+        const desc = normalizeStr(doc.description).toLowerCase();
+        const formats = toArray(doc.format).map(String);
+        const collections = toArray(doc.collection).map(c => String(c).toLowerCase());
+        const downloads = Math.max(0, Number(doc.downloads) || 0);
+        const avgRating = Math.max(0, Number(doc.avg_rating) || 0);
+        const numReviews = Math.max(0, Number(doc.num_reviews) || 0);
+        const itemSize = Math.max(0, Number(doc.item_size) || 0);
+        const itemYear = String(doc.year || '').slice(0, 4);
+
+        // 1. Title & Keyword Relevance (max 45 pts)
+        let matchPts = 0;
+        const cleanQuery = nonYearTokens.join(' ');
+        const cleanTitle = title.replace(/[^a-z0-9\u00c0-\u024f]+/gi, ' ').trim();
+
+        if (tokens.length === 0 || state.rawDocs.length === 1) {
+          matchPts = 36;
+        } else {
+          const checkTokens = nonYearTokens.length ? nonYearTokens : tokens;
+          const titleHits = checkTokens.filter(t => title.includes(t)).length;
+          const idHits = checkTokens.filter(t => identifier.includes(t)).length;
+          const creatorHits = checkTokens.filter(t => creator.includes(t)).length;
+          const subjHits = checkTokens.filter(t => subject.includes(t)).length;
+          const descHits = checkTokens.filter(t => desc.includes(t)).length;
+
+          const titleRatio = titleHits / checkTokens.length;
+
+          if (cleanQuery && cleanTitle === cleanQuery) {
+            matchPts += 40;
+          } else if (cleanQuery && cleanTitle.startsWith(cleanQuery)) {
+            matchPts += 35;
+          } else if (cleanQuery && cleanTitle.includes(cleanQuery)) {
+            matchPts += 32;
+          } else if (titleRatio === 1) {
+            matchPts += 27;
+          } else {
+            matchPts += titleRatio * 20;
+          }
+
+          // Shorter focused titles that match all words beat noisy spam dumps
+          if (titleRatio === 1 && cleanTitle.length <= Math.max(cleanQuery.length + 18, 36)) {
+            matchPts += 3;
+          }
+
+          matchPts += Math.min(5, (idHits / checkTokens.length) * 5);
+          matchPts += Math.min(6, (creatorHits / checkTokens.length) * 6);
+          matchPts += Math.min(4, (subjHits / checkTokens.length) * 4);
+          if (titleHits === 0) {
+            matchPts += Math.min(8, (descHits / checkTokens.length) * 8);
+          }
+
+          if (yearTokens.length && yearTokens.includes(itemYear)) {
+            matchPts += 5;
+          }
+        }
+        matchPts = Math.min(45, matchPts);
+
+        // 2. Format & File Fidelity (max 25 pts)
+        let qualityPts = 0;
+        const contentFormats = formats.filter(f => !METADATA_FORMATS.has(f));
+        const hasHqVideo = formats.some(f => HIGH_QUALITY_VIDEO_FORMATS.has(f));
+        const hasLossless = formats.some(f => LOSSLESS_AUDIO_FORMATS.has(f));
+        const hasStdAudio = formats.some(f => STANDARD_AUDIO_FORMATS.has(f));
+        const hasSubs = formats.some(f => SUBTITLE_FORMATS.has(f));
+
+        if (hasHqVideo || hasLossless) {
+          qualityPts += 12;
+        } else if (hasStdAudio || contentFormats.length > 0) {
+          qualityPts += 7;
+        }
+
+        if (formats.includes('Matroska') || formats.includes('24bit Flac') || formats.includes('FLAC') || formats.includes('h.264 HD')) {
+          qualityPts += 4;
+        }
+        if (hasSubs) qualityPts += 3;
+        qualityPts += Math.min(6, contentFormats.length * 1.1);
+
+        // Penalize empty or tiny stub uploads when expecting actual media
+        if (itemSize > 0 && itemSize < 40_000 && (doc.mediatype === 'movies' || doc.mediatype === 'audio')) {
+          qualityPts = Math.max(0, qualityPts - 6);
+        }
+        qualityPts = Math.min(25, qualityPts);
+
+        // 3. Popularity & Trust (max 30 pts)
+        let popPts = 0;
+        if (downloads > 0) {
+          popPts += Math.min(20, Math.log10(downloads + 1) * 3.35);
+        }
+        if (avgRating > 0 && numReviews > 0) {
+          const confidence = Math.min(1, numReviews / 5);
+          popPts += (avgRating / 5) * confidence * 6;
+        }
+        if (collections.some(c => TRUSTED_COLLECTIONS.has(c))) {
+          popPts += 4;
+        }
+        popPts = Math.min(30, popPts);
+
+        const total = Math.round((matchPts + qualityPts + popPts) * 10) / 10;
+
+        return {
+          ...doc,
+          titleText: normalizeStr(doc.title) || doc.identifier,
+          creatorText: normalizeStr(doc.creator),
+          descText: stripHtml(normalizeStr(doc.description)),
+          formatsList: formats,
+          contentFormats,
+          hasHqVideo,
+          hasLossless,
+          hasSubs,
+          downloadsNum: downloads,
+          sizeNum: itemSize,
+          ratingNum: avgRating,
+          reviewsNum: numReviews,
+          yearNum: parseInt(itemYear, 10) || 0,
+          rankScore: total,
+          scoreParts: {
+            match: Math.round(matchPts * 10) / 10,
+            quality: Math.round(qualityPts * 10) / 10,
+            popularity: Math.round(popPts * 10) / 10
+          }
+        };
+      }
+
+      function stripHtml(html) {
+        if (!html) return '';
+        return html.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
+      }
+
+      function itemMatchesPreset(item, preset) {
+        if (preset === 'any') return true;
+        if (preset === 'hd_video') return item.hasHqVideo;
+        if (preset === 'lossless_audio') return item.hasLossless;
+        if (preset === 'std_audio') return item.formatsList.some(f => STANDARD_AUDIO_FORMATS.has(f));
+        if (preset === 'subtitles') return item.hasSubs;
+        if (preset === 'rich_multi') return item.contentFormats.length >= 4;
+        return true;
+      }
+
+      function sortItems(items, mode) {
+        const copy = [...items];
+        switch (mode) {
+          case 'relevance':
+            return copy.sort((a, b) => (b.scoreParts.match - a.scoreParts.match) || (b.rankScore - a.rankScore));
+          case 'quality':
+            return copy.sort((a, b) => (b.scoreParts.quality - a.scoreParts.quality) || (b.rankScore - a.rankScore));
+          case 'downloads':
+            return copy.sort((a, b) => (b.downloadsNum - a.downloadsNum) || (b.rankScore - a.rankScore));
+          case 'rating':
+            return copy.sort((a, b) => (b.ratingNum - a.ratingNum) || (b.reviewsNum - a.reviewsNum) || (b.downloadsNum - a.downloadsNum));
+          case 'size':
+            return copy.sort((a, b) => (b.sizeNum - a.sizeNum) || (b.rankScore - a.rankScore));
+          case 'formats':
+            return copy.sort((a, b) => (b.contentFormats.length - a.contentFormats.length) || (b.rankScore - a.rankScore));
+          case 'year_desc':
+            return copy.sort((a, b) => (b.yearNum - a.yearNum) || (b.rankScore - a.rankScore));
+          case 'year_asc':
+            return copy.sort((a, b) => ((a.yearNum || 9999) - (b.yearNum || 9999)) || (b.rankScore - a.rankScore));
+          case 'composite':
+          default:
+            return copy.sort((a, b) => (b.rankScore - a.rankScore) || (b.downloadsNum - a.downloadsNum));
+        }
+      }
+
+      function recalculateRankAndRender() {
+        const scored = state.rawDocs.map(d => scoreArchiveItem(d, state.query));
+        state.rankedItems = sortItems(scored, state.sort);
+
+        const filtered = state.rankedItems.filter(item => {
+          if (item.downloadsNum < state.minDownloads) return false;
+          if (!itemMatchesPreset(item, state.qualityPreset)) return false;
+          if (state.activeMediaFacet && (item.mediatype || 'other') !== state.activeMediaFacet) return false;
+          if (state.activeFormatFilter && !item.formatsList.includes(state.activeFormatFilter)) return false;
+          return true;
+        });
+
+        state.visibleItems = filtered;
+        renderTelemetry();
+        renderResults();
+      }
+
+      /* ======================================================================
+         Telemetry, Editorial SVG Distribution Diagram & Format Facets
+         ========================================================================== */
+      function renderTelemetry() {
+        const hasDocs = state.rawDocs.length > 0;
+        el.telemetrySection.hidden = !hasDocs;
+        el.stageToolbar.hidden = !hasDocs;
+        if (!hasDocs) return;
+
+        el.statFound.textContent = formatNumber(state.numFound);
+        el.statRanked.textContent = formatNumber(state.rankedItems.length);
+        el.statVisible.textContent = formatNumber(state.visibleItems.length);
+        el.statLatency.textContent = `${state.latencyMs} ms`;
+        el.resetFiltersBtn.hidden = !(state.activeFormatFilter || state.activeMediaFacet);
+
+        // Aggregate media types
+        const mediaCounts = new Map();
+        const formatCounts = new Map();
+        for (const item of state.rankedItems) {
+          const mt = item.mediatype || 'other';
+          mediaCounts.set(mt, (mediaCounts.get(mt) || 0) + 1);
+          for (const fmt of item.formatsList) {
+            if (METADATA_FORMATS.has(fmt) && fmt !== 'Archive BitTorrent') continue;
+            formatCounts.set(fmt, (formatCounts.get(fmt) || 0) + 1);
+          }
+        }
+
+        // Render SVG proportional stacked bar
+        const total = state.rankedItems.length || 1;
+        const sortedMedia = [...mediaCounts.entries()].sort((a, b) => b[1] - a[1]);
+        let cursorX = 0;
+        const rects = [];
+        const legendBtns = [];
+
+        for (const [mt, cnt] of sortedMedia) {
+          const w = (cnt / total) * 1000;
+          const color = MEDIA_COLORS[mt] || MEDIA_COLORS.other;
+          const dimmed = state.activeMediaFacet && state.activeMediaFacet !== mt ? '0.28' : '1';
+          rects.push(
+            `<rect x="${cursorX.toFixed(2)}" y="0" width="${Math.max(2, w).toFixed(2)}" height="14" fill="${color}" opacity="${dimmed}"><title>${escapeHtml(mt)}: ${cnt} items</title></rect>`
+          );
+          cursorX += w;
+
+          const active = state.activeMediaFacet === mt;
+          legendBtns.push(
+            `<button type="button" class="legend-item" data-media-facet="${escapeHtml(mt)}" aria-pressed="${active}">
+              <span class="legend-swatch" style="background-color: ${color};"></span>
+              <span>${escapeHtml(mt)}</span>
+              <span class="tabular" style="color: var(--text-secondary);">(${cnt})</span>
+            </button>`
+          );
+        }
+
+        el.mediaBarSvg.innerHTML = rects.join('');
+        el.diagramLegend.innerHTML = legendBtns.join('');
+
+        // Top discovered formats across scraped items
+        const topFormats = [...formatCounts.entries()]
+          .sort((a, b) => {
+            const aSpec = (HIGH_QUALITY_VIDEO_FORMATS.has(a[0]) || LOSSLESS_AUDIO_FORMATS.has(a[0]) || SUBTITLE_FORMATS.has(a[0])) ? 1 : 0;
+            const bSpec = (HIGH_QUALITY_VIDEO_FORMATS.has(b[0]) || LOSSLESS_AUDIO_FORMATS.has(b[0]) || SUBTITLE_FORMATS.has(b[0])) ? 1 : 0;
+            return (bSpec - aSpec) || (b[1] - a[1]);
+          })
+          .slice(0, 18);
+
+        el.formatFacetStrip.innerHTML = topFormats.map(([fmt, cnt]) => {
+          const pressed = state.activeFormatFilter === fmt;
+          return `<button type="button" class="chip-btn" data-format-facet="${escapeHtml(fmt)}" aria-pressed="${pressed}">
+            <span>${escapeHtml(fmt)}</span>
+            <span class="tabular" style="opacity: 0.72;">${cnt}</span>
+          </button>`;
+        }).join('');
+      }
+
+      /* ======================================================================
+         Render Views: Ranked Cards, Compact Ledger, Master File Matrix
+         ========================================================================== */
+      function renderResults() {
+        el.tabCards.setAttribute('aria-selected', String(state.viewMode === 'cards'));
+        el.tabLedger.setAttribute('aria-selected', String(state.viewMode === 'ledger'));
+        el.tabMatrix.setAttribute('aria-selected', String(state.viewMode === 'matrix'));
+        el.matrixCount.textContent = formatNumber(state.scrapedFiles.length);
+
+        if (state.viewMode === 'matrix') {
+          renderMasterFileMatrix();
+          return;
+        }
+
+        if (state.visibleItems.length === 0) {
+          el.resultsContainer.innerHTML = `
+            <div class="empty-state">
+              <h2>No matching items pass the current filters</h2>
+              <p>Try clearing a format chip, widening the year range, or switching the media scope to All Media.</p>
+            </div>
+          `;
+          return;
+        }
+
+        if (state.viewMode === 'ledger') {
+          renderCompactLedger();
+          return;
+        }
+
+        const savedSet = new Set(state.savedItems.map(i => i.identifier));
+
+        const cardsHtml = state.visibleItems.map((item, idx) => {
+          const rank = idx + 1;
+          const thumbUrl = `https://archive.org/services/img/${encodeURIComponent(item.identifier)}`;
+          const archiveUrl = `https://archive.org/details/${encodeURIComponent(item.identifier)}`;
+          const isSaved = savedSet.has(item.identifier);
+
+          // Order formats with highest-fidelity formats first
+          const orderedFormats = [...item.contentFormats].sort((a, b) => formatPriority(b) - formatPriority(a));
+          const shownFormats = orderedFormats.slice(0, 8);
+          const extraCount = Math.max(0, orderedFormats.length - shownFormats.length);
+
+          const formatPills = shownFormats.map(f => {
+            let cls = 'fmt-pill';
+            if (HIGH_QUALITY_VIDEO_FORMATS.has(f) || LOSSLESS_AUDIO_FORMATS.has(f)) cls += ' is-hq';
+            else if (SUBTITLE_FORMATS.has(f)) cls += ' is-sub';
+            return `<span class="${cls}">${escapeHtml(f)}</span>`;
+          }).join('');
+
+          const mathHtml = state.showMath ? `
+            <div class="rank-math" aria-label="Score breakdown">
+              <div class="math-col">
+                <div class="math-head">
+                  <span>Title &amp; match</span>
+                  <span class="tabular">${item.scoreParts.match}/45</span>
+                </div>
+                <div class="math-bar"><div class="math-fill" style="width: ${(item.scoreParts.match / 45) * 100}%"></div></div>
+              </div>
+              <div class="math-col">
+                <div class="math-head">
+                  <span>Format fidelity</span>
+                  <span class="tabular">${item.scoreParts.quality}/25</span>
+                </div>
+                <div class="math-bar"><div class="math-fill is-quality" style="width: ${(item.scoreParts.quality / 25) * 100}%"></div></div>
+              </div>
+              <div class="math-col">
+                <div class="math-head">
+                  <span>Popularity &amp; trust</span>
+                  <span class="tabular">${item.scoreParts.popularity}/30</span>
+                </div>
+                <div class="math-bar"><div class="math-fill is-pop" style="width: ${(item.scoreParts.popularity / 30) * 100}%"></div></div>
+              </div>
+            </div>
+          ` : '';
+
+          return `
+            <article class="result-card">
+              <div class="thumb-wrap">
+                <img
+                  class="thumb-img"
+                  src="${thumbUrl}"
+                  alt="${escapeHtml(item.titleText)} thumbnail"
+                  loading="lazy"
+                  onerror="this.hidden=true; this.nextElementSibling.hidden=false;"
+                />
+                <div class="thumb-fallback" hidden>
+                  <span>${escapeHtml(item.mediatype || 'item')}</span>
+                  <span class="mono" style="font-size:0.6875rem; word-break:break-all;">${escapeHtml(item.identifier)}</span>
+                </div>
+                <span class="rank-badge">#${rank}</span>
+              </div>
+
+              <div class="card-body">
+                <div class="card-top">
+                  <div class="card-title-wrap">
+                    <h3 class="card-title">
+                      <button type="button" class="card-title-btn" data-inspect-id="${escapeHtml(item.identifier)}">
+                        <bdi>${escapeHtml(item.titleText)}</bdi>
+                      </button>
+                    </h3>
+                    <div class="card-sub">
+                      <span>${escapeHtml(item.mediatype || 'unknown')}</span>
+                      ${item.yearNum ? `<span class="tabular">${item.yearNum}</span>` : ''}
+                      ${item.creatorText ? `<span>by <bdi>${escapeHtml(item.creatorText)}</bdi></span>` : ''}
+                      <span class="tabular">${formatCompactNumber(item.downloadsNum)} downloads</span>
+                      ${item.ratingNum ? `<span class="tabular">${item.ratingNum.toFixed(1)}/5 (${item.reviewsNum})</span>` : ''}
+                      ${item.sizeNum ? `<span class="tabular">${formatBytes(item.sizeNum)}</span>` : ''}
+                    </div>
+                  </div>
+
+                  <div class="score-box" title="Composite Rank Score out of 100">
+                    <span class="score-num">${item.rankScore.toFixed(1)}</span>
+                    <span class="score-lbl">Rank score</span>
+                  </div>
+                </div>
+
+                ${item.descText ? `<p class="card-desc">${escapeHtml(item.descText)}</p>` : ''}
+
+                <div class="badge-row">
+                  ${formatPills}
+                  ${extraCount > 0 ? `<span class="fmt-pill tabular">+${extraCount} formats</span>` : ''}
+                </div>
+
+                ${mathHtml}
+
+                <div class="card-actions">
+                  <button type="button" class="btn-secondary" data-inspect-id="${escapeHtml(item.identifier)}">
+                    Inspect &amp; scrape files
+                  </button>
+                  <button type="button" class="btn-ghost" data-quick-bucket="${escapeHtml(item.identifier)}">
+                    + Add to bucket
+                  </button>
+                  <button type="button" class="btn-ghost" data-toggle-save="${escapeHtml(item.identifier)}" aria-pressed="${isSaved}">
+                    ${isSaved ? 'Saved' : 'Save'}
+                  </button>
+                  <a class="ext-link" href="${archiveUrl}" target="_blank" rel="noopener noreferrer">
+                    Archive.org page
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" aria-hidden="true">
+                      <path d="M7 17L17 7M9 7h8v8" stroke-linecap="round" stroke-linejoin="round" />
+                    </svg>
+                  </a>
+                </div>
+              </div>
+            </article>
+          `;
+        }).join('');
+
+        el.resultsContainer.innerHTML = `<div class="results-grid">${cardsHtml}</div>`;
+      }
+
+      function formatPriority(fmt) {
+        if (LOSSLESS_AUDIO_FORMATS.has(fmt) || fmt === 'Matroska' || fmt === 'h.264 HD') return 4;
+        if (HIGH_QUALITY_VIDEO_FORMATS.has(fmt)) return 3;
+        if (SUBTITLE_FORMATS.has(fmt) || STANDARD_AUDIO_FORMATS.has(fmt)) return 2;
+        return 1;
+      }
+
+      function renderCompactLedger() {
+        const rowsHtml = state.visibleItems.map((item, idx) => {
+          const fmts = item.contentFormats.slice(0, 4).join(', ');
+          return `
+            <tr>
+              <td class="tabular"><strong>#${idx + 1}</strong></td>
+              <td class="tabular" style="color: var(--accent-text); font-weight: 700;">${item.rankScore.toFixed(1)}</td>
+              <td>
+                <button type="button" class="card-title-btn" style="font-weight: 600;" data-inspect-id="${escapeHtml(item.identifier)}">
+                  <bdi>${escapeHtml(item.titleText)}</bdi>
+                </button>
+                <div class="mono" style="font-size: 0.75rem; color: var(--text-secondary);"><bdi>${escapeHtml(item.identifier)}</bdi></div>
+              </td>
+              <td>${escapeHtml(item.mediatype || '')}</td>
+              <td class="tabular">${item.yearNum || '—'}</td>
+              <td class="tabular">${formatNumber(item.downloadsNum)}</td>
+              <td class="tabular">${formatBytes(item.sizeNum)}</td>
+              <td style="max-width: 240px;">${escapeHtml(fmts || '—')}</td>
+              <td>
+                <button type="button" class="btn-secondary" data-inspect-id="${escapeHtml(item.identifier)}">Files</button>
+              </td>
+            </tr>
+          `;
+        }).join('');
+
+        el.resultsContainer.innerHTML = `
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Rank</th>
+                  <th>Score</th>
+                  <th>Title &amp; identifier</th>
+                  <th>Media</th>
+                  <th>Year</th>
+                  <th>Downloads</th>
+                  <th>Size</th>
+                  <th>Key formats</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody>${rowsHtml}</tbody>
+            </table>
+          </div>
+        `;
+      }
+
+      /* ======================================================================
+         Batch File Scraping & Master File Matrix
+         ========================================================================== */
+      function classifyFileCategory(file) {
+        const fmt = String(file.format || '');
+        const ext = (String(file.name || '').split('.').pop() || '').toLowerCase();
+        if (SUBTITLE_FORMATS.has(fmt) || ['srt', 'vtt', 'ass', 'ssa', 'sub'].includes(ext)) return 'subtitles';
+        if (METADATA_FORMATS.has(fmt) || ['xml', 'sqlite', 'torrent', 'mrc'].includes(ext)) return 'metadata';
+        if (HIGH_QUALITY_VIDEO_FORMATS.has(fmt) || ['mp4', 'mkv', 'avi', 'mov', 'ogv', 'webm', 'mpg', 'mpeg', 'm4v', 'flv', 'wmv'].includes(ext)) return 'video';
+        if (LOSSLESS_AUDIO_FORMATS.has(fmt) || STANDARD_AUDIO_FORMATS.has(fmt) || ['flac', 'mp3', 'ogg', 'oga', 'wav', 'm4a', 'aac', 'shn', 'ape', 'opus', 'aiff'].includes(ext)) return 'audio';
+        if (['jpg', 'jpeg', 'png', 'webp', 'gif', 'tif', 'tiff', 'bmp', 'jp2'].includes(ext) || fmt.includes('JPEG') || fmt.includes('PNG') || fmt.includes('TIFF')) return 'image';
+        return 'docs_archives';
+      }
+
+      async function batchScrapeTop(count) {
+        if (state.batchRunning) return;
+        const targets = state.visibleItems.slice(0, count);
+        if (targets.length === 0) {
+          showToast('No visible items to scrape');
+          return;
+        }
+
+        state.batchRunning = true;
+        state.batchAbortController = new AbortController();
+        const signal = state.batchAbortController.signal;
+
+        el.batchProgressWrap.hidden = false;
+        el.batchProgressFill.style.width = '0%';
+        el.batchScrape10Btn.disabled = true;
+        el.batchScrape25Btn.disabled = true;
+
+        let done = 0;
+        const collected = [];
+        const queue = targets.map((item, rankIdx) => ({ item, rank: rankIdx + 1 }));
+
+        async function worker() {
+          while (queue.length > 0 && !signal.aborted) {
+            const next = queue.shift();
+            if (!next) break;
+            try {
+              const meta = await fetchItemMetadata(next.item.identifier, signal);
+              const files = Array.isArray(meta.files) ? meta.files : [];
+              for (const f of files) {
+                collected.push(enrichFileRecord(f, next.item, next.rank));
+              }
+            } catch (err) {
+              if (err && err.name === 'AbortError') break;
+            }
+            done++;
+            const pct = Math.round((done / targets.length) * 100);
+            el.batchProgressFill.style.width = `${pct}%`;
+            el.batchProgressText.textContent = `Scraped ${done} of ${targets.length} items (${formatNumber(collected.length)} files discovered)…`;
+          }
+        }
+
+        try {
+          await Promise.all([worker(), worker(), worker()]);
+        } finally {
+          state.batchRunning = false;
+          el.batchScrape10Btn.disabled = false;
+          el.batchScrape25Btn.disabled = false;
+          el.batchProgressWrap.hidden = true;
+        }
+
+        // Merge with any already-scraped items by key
+        const map = new Map(state.scrapedFiles.map(f => [f.key, f]));
+        for (const f of collected) map.set(f.key, f);
+        state.scrapedFiles = [...map.values()];
+
+        state.viewMode = 'matrix';
+        renderResults();
+        announce(`Batch scrape complete: ${state.scrapedFiles.length} total files indexed.`);
+        showToast(`Indexed ${formatNumber(collected.length)} files across ${done} items`);
+      }
+
+      function enrichFileRecord(file, parentItem, parentRank) {
+        const name = String(file.name || '');
+        const category = classifyFileCategory(file);
+        const sizeNum = Number(file.size) || 0;
+        const width = Number(file.width) || 0;
+        const height = Number(file.height) || 0;
+        const duration = formatDuration(file.length);
+        const durationSec = parseDurationToSeconds(file.length);
+        const url = buildDownloadUrl(parentItem.identifier, name);
+        const cleanFileLabel = name.split('/').pop().replace(/\.[^.]+$/, '');
+        const trackTitle = file.title
+          ? `${parentItem.titleText} — ${normalizeStr(file.title)}`
+          : (cleanFileLabel.toLowerCase() === parentItem.titleText.toLowerCase() ? parentItem.titleText : `${parentItem.titleText} — ${cleanFileLabel}`);
+        return {
+          key: `${parentItem.identifier}::${name}`,
+          identifier: parentItem.identifier,
+          itemTitle: parentItem.titleText,
+          itemRank: parentRank,
+          name,
+          format: String(file.format || 'Unknown'),
+          source: String(file.source || 'unknown'),
+          category,
+          sizeNum,
+          width,
+          height,
+          duration,
+          durationSec,
+          trackTitle,
+          bitrate: file.bitrate ? `${file.bitrate} kbps` : '',
+          md5: file.md5 || '',
+          url
+        };
+      }
+
+      function renderMasterFileMatrix() {
+        if (state.scrapedFiles.length === 0) {
+          el.resultsContainer.innerHTML = `
+            <div class="empty-state">
+              <h2>Master File Matrix is empty</h2>
+              <p>Click <strong>Batch scrape top 10 items' files</strong> above to harvest every downloadable video, audio track, subtitle, and archive file across the top ranked results into one table.</p>
+            </div>
+          `;
+          return;
+        }
+
+        const mf = state.matrixFilter;
+        const formats = [...new Set(state.scrapedFiles.map(f => f.format))].sort();
+        const qText = mf.text.trim().toLowerCase();
+
+        let filtered = state.scrapedFiles.filter(f => {
+          if (mf.category !== 'all' && f.category !== mf.category) return false;
+          if (mf.format !== 'all' && f.format !== mf.format) return false;
+          if (mf.originalsOnly && f.source !== 'original') return false;
+          if (qText && !f.name.toLowerCase().includes(qText) && !f.format.toLowerCase().includes(qText) && !f.itemTitle.toLowerCase().includes(qText)) return false;
+          return true;
+        });
+
+        filtered.sort((a, b) => {
+          if (mf.sort === 'size_desc') return b.sizeNum - a.sizeNum;
+          if (mf.sort === 'res_desc') return (b.height * b.width) - (a.height * a.width) || (b.sizeNum - a.sizeNum);
+          if (mf.sort === 'name_asc') return a.name.localeCompare(b.name);
+          return (a.itemRank - b.itemRank) || (b.sizeNum - a.sizeNum);
+        });
+
+        const capped = filtered.slice(0, 300);
+        const rowsHtml = capped.map(f => {
+          const specs = [
+            f.width && f.height ? `${f.width}×${f.height}` : '',
+            f.duration,
+            f.bitrate
+          ].filter(Boolean).join(' · ') || '—';
+          const checked = state.selectedMatrixKeys.has(f.key);
+
+          return `
+            <tr>
+              <td><input type="checkbox" data-matrix-check="${escapeHtml(f.key)}" ${checked ? 'checked' : ''} aria-label="Select ${escapeHtml(f.name)}" /></td>
+              <td class="tabular">#${f.itemRank}</td>
+              <td style="max-width: 240px;">
+                <button type="button" class="card-title-btn" style="font-weight: 600;" data-inspect-id="${escapeHtml(f.identifier)}">
+                  <bdi>${escapeHtml(f.itemTitle)}</bdi>
+                </button>
+              </td>
+              <td style="max-width: 280px;">
+                <div class="mono" style="font-size: 0.8125rem; overflow-wrap: break-word;"><bdi>${escapeHtml(f.name)}</bdi></div>
+              </td>
+              <td><span class="fmt-pill ${HIGH_QUALITY_VIDEO_FORMATS.has(f.format) || LOSSLESS_AUDIO_FORMATS.has(f.format) ? 'is-hq' : ''}">${escapeHtml(f.format)}</span></td>
+              <td>${escapeHtml(f.source)}</td>
+              <td class="tabular">${escapeHtml(specs)}</td>
+              <td class="tabular">${formatBytes(f.sizeNum)}</td>
+              <td>
+                <div style="display:flex; gap:6px;">
+                  <a class="btn-secondary" style="text-decoration:none; min-height:30px; padding:4px 10px;" href="${escapeHtml(f.url)}" target="_blank" rel="noopener noreferrer" download>Download</a>
+                  <button type="button" class="btn-ghost" style="min-height:30px; padding:4px 9px;" data-copy-url="${escapeHtml(f.url)}">Copy URL</button>
+                </div>
+              </td>
+            </tr>
+          `;
+        }).join('');
+
+        el.resultsContainer.innerHTML = `
+          <div class="matrix-toolbar">
+            <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
+              <select class="select-control" id="matrixCatSelect" style="width:auto;" aria-label="Filter matrix by file category">
+                <option value="all" ${mf.category === 'all' ? 'selected' : ''}>All file categories</option>
+                <option value="video" ${mf.category === 'video' ? 'selected' : ''}>Video files</option>
+                <option value="audio" ${mf.category === 'audio' ? 'selected' : ''}>Audio files</option>
+                <option value="subtitles" ${mf.category === 'subtitles' ? 'selected' : ''}>Subtitles</option>
+                <option value="image" ${mf.category === 'image' ? 'selected' : ''}>Images</option>
+                <option value="docs_archives" ${mf.category === 'docs_archives' ? 'selected' : ''}>Books &amp; Archives</option>
+                <option value="metadata" ${mf.category === 'metadata' ? 'selected' : ''}>Metadata &amp; Torrents</option>
+              </select>
+
+              <select class="select-control" id="matrixFmtSelect" style="width:auto;" aria-label="Filter matrix by exact format">
+                <option value="all">All formats (${formats.length})</option>
+                ${formats.map(fmt => `<option value="${escapeHtml(fmt)}" ${mf.format === fmt ? 'selected' : ''}>${escapeHtml(fmt)}</option>`).join('')}
+              </select>
+
+              <select class="select-control" id="matrixSortSelect" style="width:auto;" aria-label="Sort matrix files">
+                <option value="item_rank" ${mf.sort === 'item_rank' ? 'selected' : ''}>Parent Item Rank</option>
+                <option value="size_desc" ${mf.sort === 'size_desc' ? 'selected' : ''}>Largest File First</option>
+                <option value="res_desc" ${mf.sort === 'res_desc' ? 'selected' : ''}>Highest Resolution</option>
+                <option value="name_asc" ${mf.sort === 'name_asc' ? 'selected' : ''}>Filename A–Z</option>
+              </select>
+
+              <input class="mini-input" id="matrixSearchInput" type="search" style="width:210px;" placeholder="Filter filenames…" value="${escapeHtml(mf.text)}" aria-label="Filter matrix filenames" />
+
+              <label class="chip-btn" style="cursor:pointer;">
+                <input type="checkbox" id="matrixOriginalsCheck" ${mf.originalsOnly ? 'checked' : ''} style="accent-color: var(--accent-solid);" />
+                <span>Originals only</span>
+              </label>
+            </div>
+
+            <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
+              <select class="select-control" id="matrixBucketSelect" style="width:auto;" aria-label="Target playlist bucket">
+                ${state.buckets.map(b => `<option value="${escapeHtml(b.id)}" ${b.id === state.activeBucketId ? 'selected' : ''}>Bucket: ${escapeHtml(b.name)} (${b.tracks.length})</option>`).join('')}
+              </select>
+              <button type="button" class="btn-secondary" id="matrixAddBucketBtn">+ Add ${state.selectedMatrixKeys.size ? 'selected' : 'filtered'} to bucket</button>
+              <button type="button" class="btn-secondary" id="matrixCopyUrlsBtn">Copy ${state.selectedMatrixKeys.size ? 'selected' : 'filtered'} URLs</button>
+              <button type="button" class="btn-ghost" id="matrixExportCsvBtn">Export CSV</button>
+            </div>
+          </div>
+
+          <p style="margin:0 0 10px; font-size:0.875rem; color:var(--text-secondary);" class="tabular">
+            Showing ${capped.length} of ${formatNumber(filtered.length)} matching files (total scraped: ${formatNumber(state.scrapedFiles.length)}).
+          </p>
+
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th><span class="sr-only">Select</span></th>
+                  <th>Rank</th>
+                  <th>Source item</th>
+                  <th>File name</th>
+                  <th>Format</th>
+                  <th>Source</th>
+                  <th>Specs</th>
+                  <th>Size</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>${rowsHtml || '<tr><td colspan="9" style="text-align:center; padding:24px;">No files match these filters.</td></tr>'}</tbody>
+            </table>
+          </div>
+        `;
+      }
+
+      /* ======================================================================
+         File Vault Drawer (Deep Single-Item Inspector & Live Player)
+         ========================================================================== */
+      let lastTriggerEl = null;
+
+      async function openVaultDrawer(identifier) {
+        lastTriggerEl = document.activeElement;
+        state.activeVaultId = identifier;
+        state.vaultFilter = { category: 'all', originalsOnly: false, text: '' };
+        state.vaultSelectedFiles = new Set();
+
+        const item = state.rankedItems.find(d => d.identifier === identifier);
+        el.vaultTitle.textContent = item ? item.titleText : identifier;
+        el.vaultExternalLink.href = `https://archive.org/details/${encodeURIComponent(identifier)}`;
+        el.vaultMeta.innerHTML = `<span class="mono"><bdi>${escapeHtml(identifier)}</bdi></span><span>Loading full file manifest from Archive.org…</span>`;
+        el.vaultBody.innerHTML = `<div class="empty-state"><p>Scraping <span class="mono">/metadata/${escapeHtml(identifier)}</span>…</p></div>`;
+
+        if (!el.vaultDialog.open) {
+          el.vaultDialog.showModal();
+        }
+
+        try {
+          const meta = await fetchItemMetadata(identifier);
+          renderVaultContent(identifier, meta, item);
+        } catch (err) {
+          el.vaultBody.innerHTML = `
+            <div class="empty-state">
+              <h2>Could not retrieve item metadata</h2>
+              <p>${escapeHtml(err.message)}</p>
+            </div>
+          `;
+        }
+      }
+
+      function renderVaultContent(identifier, meta, rankedItem) {
+        const md = meta.metadata || {};
+        const rawFiles = Array.isArray(meta.files) ? meta.files : [];
+        const pseudoParent = rankedItem || {
+          identifier,
+          titleText: normalizeStr(md.title) || identifier,
+          rankScore: 0
+        };
+        const files = rawFiles.map((f, i) => enrichFileRecord(f, pseudoParent, i + 1));
+
+        el.vaultTitle.textContent = normalizeStr(md.title) || identifier;
+        el.vaultMeta.innerHTML = [
+          `<span class="mono"><bdi>${escapeHtml(identifier)}</bdi></span>`,
+          md.mediatype ? `<span>${escapeHtml(md.mediatype)}</span>` : '',
+          md.year ? `<span class="tabular">${escapeHtml(normalizeStr(md.year))}</span>` : '',
+          md.creator ? `<span>by <bdi>${escapeHtml(normalizeStr(md.creator))}</bdi></span>` : '',
+          `<span class="tabular">${formatNumber(files.length)} files</span>`,
+          meta.item_size ? `<span class="tabular">${formatBytes(meta.item_size)} total</span>` : ''
+        ].filter(Boolean).join('');
+
+        // Preselect all best playable/original non-metadata files initially for convenient export
+        if (state.vaultSelectedFiles.size === 0) {
+          files.filter(f => f.source === 'original' && f.category !== 'metadata').slice(0, 50)
+            .forEach(f => state.vaultSelectedFiles.add(f.name));
+        }
+
+        // Identify playable streams for instant preview
+        const videoFiles = files.filter(f => f.category === 'video' && /\.(mp4|webm|ogv|m4v|mov)$/i.test(f.name));
+        const audioFiles = files.filter(f => f.category === 'audio' && /\.(mp3|ogg|oga|flac|wav|m4a|opus)$/i.test(f.name));
+        const imageFiles = files.filter(f => f.category === 'image' && !/thumb|tile/i.test(f.format) && /\.(jpg|jpeg|png|webp)$/i.test(f.name));
+        const subFiles = files.filter(f => f.category === 'subtitles' && /\.(vtt)$/i.test(f.name));
+
+        let previewHtml = '';
+        if (videoFiles.length > 0) {
+          const bestVid = videoFiles.find(v => /\.mp4$/i.test(v.name) && v.source === 'original') || videoFiles[0];
+          const poster = `https://archive.org/services/img/${encodeURIComponent(identifier)}`;
+          previewHtml = `
+            <div class="preview-stage">
+              <div class="preview-head">
+                <strong>Video preview</strong>
+                <select class="select-control" id="vaultVideoSelect" style="width:auto; max-width:100%;" aria-label="Select video stream">
+                  ${videoFiles.map(v => `<option value="${escapeHtml(v.url)}" ${v.name === bestVid.name ? 'selected' : ''}>${escapeHtml(v.name)} (${escapeHtml(v.format)}, ${formatBytes(v.sizeNum)})</option>`).join('')}
+                </select>
+              </div>
+              <video class="preview-video" id="vaultVideoPlayer" controls preload="metadata" poster="${poster}" src="${escapeHtml(bestVid.url)}">
+                ${subFiles.map(s => `<track kind="subtitles" label="${escapeHtml(s.name)}" src="${escapeHtml(s.url)}" />`).join('')}
+              </video>
+            </div>
+          `;
+        } else if (audioFiles.length > 0) {
+          const bestAud = audioFiles.find(a => /mp3|ogg|m4a/i.test(a.name)) || audioFiles[0];
+          previewHtml = `
+            <div class="preview-stage">
+              <div class="preview-head">
+                <strong>Audio preview (<span class="tabular">${audioFiles.length}</span> playable tracks)</strong>
+                <select class="select-control" id="vaultAudioSelect" style="width:auto; max-width:100%;" aria-label="Select audio track">
+                  ${audioFiles.slice(0, 120).map(a => `<option value="${escapeHtml(a.url)}" ${a.name === bestAud.name ? 'selected' : ''}>${escapeHtml(a.name)} (${escapeHtml(a.format)}${a.duration ? ', ' + a.duration : ''})</option>`).join('')}
+                </select>
+              </div>
+              <audio class="preview-audio" id="vaultAudioPlayer" controls preload="metadata" src="${escapeHtml(bestAud.url)}"></audio>
+            </div>
+          `;
+        } else if (imageFiles.length > 0) {
+          previewHtml = `
+            <div class="preview-stage">
+              <div class="preview-head">
+                <strong>Image preview</strong>
+                <select class="select-control" id="vaultImageSelect" style="width:auto; max-width:100%;" aria-label="Select image file">
+                  ${imageFiles.slice(0, 60).map(img => `<option value="${escapeHtml(img.url)}">${escapeHtml(img.name)} (${formatBytes(img.sizeNum)})</option>`).join('')}
+                </select>
+              </div>
+              <img class="preview-image" id="vaultImagePreview" src="${escapeHtml(imageFiles[0].url)}" alt="${escapeHtml(imageFiles[0].name)}" />
+            </div>
+          `;
+        }
+
+        // Category counts
+        const cats = { all: files.length, video: 0, audio: 0, subtitles: 0, image: 0, docs_archives: 0, metadata: 0 };
+        for (const f of files) cats[f.category] = (cats[f.category] || 0) + 1;
+
+        const vf = state.vaultFilter;
+        const txt = vf.text.trim().toLowerCase();
+        const filteredFiles = files.filter(f => {
+          if (vf.category !== 'all' && f.category !== vf.category) return false;
+          if (vf.originalsOnly && f.source !== 'original') return false;
+          if (txt && !f.name.toLowerCase().includes(txt) && !f.format.toLowerCase().includes(txt)) return false;
+          return true;
+        });
+
+        const selectedList = files.filter(f => state.vaultSelectedFiles.has(f.name));
+        const exportTargetFiles = selectedList.length > 0 ? selectedList : filteredFiles.filter(f => f.category !== 'metadata');
+        const exportScript = buildExportText(identifier, exportTargetFiles, state.vaultExportMode);
+
+        el.vaultBody.innerHTML = `
+          ${previewHtml}
+
+          <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;" role="group" aria-label="File categories">
+            ${[
+              ['all', 'All files'],
+              ['video', 'Video'],
+              ['audio', 'Audio'],
+              ['subtitles', 'Subtitles'],
+              ['image', 'Images'],
+              ['docs_archives', 'Docs & Archives'],
+              ['metadata', 'Metadata & Torrents']
+            ].filter(([k]) => k === 'all' || cats[k] > 0).map(([k, label]) => `
+              <button type="button" class="chip-btn" data-vault-cat="${k}" aria-pressed="${vf.category === k}">
+                <span>${label}</span>
+                <span class="tabular">${cats[k]}</span>
+              </button>
+            `).join('')}
+          </div>
+
+          <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; justify-content:space-between;">
+            <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
+              <input class="mini-input" id="vaultSearchInput" type="search" style="width:220px;" placeholder="Filter files or formats…" value="${escapeHtml(vf.text)}" aria-label="Filter item files" />
+              <label class="chip-btn" style="cursor:pointer;">
+                <input type="checkbox" id="vaultOriginalsCheck" ${vf.originalsOnly ? 'checked' : ''} style="accent-color: var(--accent-solid);" />
+                <span>Originals only</span>
+              </label>
+            </div>
+            <div style="display:flex; flex-wrap:wrap; gap:6px; align-items:center;">
+              <select class="select-control" id="vaultActiveBucketSelect" style="width:auto;" aria-label="Target playlist bucket">
+                ${state.buckets.map(b => `<option value="${escapeHtml(b.id)}" ${b.id === state.activeBucketId ? 'selected' : ''}>Bucket: ${escapeHtml(b.name)} (${b.tracks.length})</option>`).join('')}
+              </select>
+              <button type="button" class="btn-secondary" id="vaultAddSelectedBtn">+ Selected to bucket</button>
+              <button type="button" class="btn-ghost" id="vaultAddPlayableBtn">+ All playable</button>
+              <button type="button" class="btn-ghost" id="vaultSelectVisibleBtn">Select filtered</button>
+              <button type="button" class="btn-ghost" id="vaultSelectNoneBtn">Clear selection</button>
+            </div>
+          </div>
+
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th><span class="sr-only">Select</span></th>
+                  <th>File name</th>
+                  <th>Format</th>
+                  <th>Source</th>
+                  <th>Specs</th>
+                  <th>Size</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${filteredFiles.map(f => {
+                  const specs = [
+                    f.width && f.height ? `${f.width}×${f.height}` : '',
+                    f.duration,
+                    f.bitrate
+                  ].filter(Boolean).join(' · ') || '—';
+                  const checked = state.vaultSelectedFiles.has(f.name);
+                  return `
+                    <tr>
+                      <td><input type="checkbox" data-vault-file="${escapeHtml(f.name)}" ${checked ? 'checked' : ''} aria-label="Select ${escapeHtml(f.name)}" /></td>
+                      <td style="max-width: 240px;">
+                        <div class="mono" style="font-size:0.8125rem; overflow-wrap:break-word;"><bdi>${escapeHtml(f.name)}</bdi></div>
+                        ${f.md5 ? `<div class="mono" style="font-size:0.7rem; color:var(--text-secondary);">md5 ${escapeHtml(f.md5.slice(0, 12))}…</div>` : ''}
+                      </td>
+                      <td><span class="fmt-pill ${HIGH_QUALITY_VIDEO_FORMATS.has(f.format) || LOSSLESS_AUDIO_FORMATS.has(f.format) ? 'is-hq' : ''}">${escapeHtml(f.format)}</span></td>
+                      <td>${escapeHtml(f.source)}</td>
+                      <td class="tabular" style="white-space:nowrap;">${escapeHtml(specs)}</td>
+                      <td class="tabular" style="white-space:nowrap;">${formatBytes(f.sizeNum)}</td>
+                      <td>
+                        <div style="display:flex; gap:5px; white-space:nowrap;">
+                          ${((f.category === 'video' && /\.(mp4|webm|ogv|m4v|mov)$/i.test(f.name)) ||
+                             (f.category === 'audio' && /\.(mp3|ogg|oga|flac|wav|m4a|opus)$/i.test(f.name)) ||
+                             (f.category === 'image' && /\.(jpg|jpeg|png|webp)$/i.test(f.name)))
+                             ? `<button type="button" class="btn-ghost" style="min-height:30px; padding:4px 8px; font-size:0.8125rem;" data-preview-type="${f.category}" data-preview-url="${escapeHtml(f.url)}">Preview</button>`
+                             : ''}
+                          <a class="btn-secondary" style="text-decoration:none; min-height:30px; padding:4px 9px; font-size:0.8125rem;" href="${escapeHtml(f.url)}" target="_blank" rel="noopener noreferrer" download>Download</a>
+                          <button type="button" class="btn-ghost" style="min-height:30px; padding:4px 8px; font-size:0.8125rem;" data-add-vault-file="${escapeHtml(f.name)}">+ Bucket</button>
+                          <button type="button" class="btn-ghost" style="min-height:30px; padding:4px 8px; font-size:0.8125rem;" data-copy-url="${escapeHtml(f.url)}">Copy URL</button>
+                        </div>
+                      </td>
+                    </tr>
+                  `;
+                }).join('') || '<tr><td colspan="7" style="text-align:center; padding:24px;">No files match your filter.</td></tr>'}
+              </tbody>
+            </table>
+          </div>
+
+          <div class="export-panel">
+            <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px;">
+              <div>
+                <strong>Batch download &amp; manifest export</strong>
+                <span style="font-size:0.8125rem; color:var(--text-secondary); margin-inline-start:8px;" class="tabular">(${exportTargetFiles.length} files targeted)</span>
+              </div>
+              <div style="display:flex; flex-wrap:wrap; gap:6px;">
+                ${[
+                  ['urls', 'URL list'],
+                  ['aria2', 'aria2c'],
+                  ['curl', 'curl'],
+                  ['powershell', 'PowerShell'],
+                  ['ia', 'ia CLI'],
+                  ['json', 'JSON']
+                ].map(([mode, lbl]) => `
+                  <button type="button" class="chip-btn" data-export-mode="${mode}" aria-pressed="${state.vaultExportMode === mode}">${lbl}</button>
+                `).join('')}
+              </div>
+            </div>
+            <pre class="code-box" id="vaultExportBox">${escapeHtml(exportScript)}</pre>
+            <div style="display:flex; flex-wrap:wrap; gap:8px; margin-top:10px;">
+              <button type="button" class="btn-secondary" id="copyVaultExportBtn">Copy export script</button>
+              <button type="button" class="btn-ghost" id="downloadVaultExportBtn">Save file</button>
+            </div>
+          </div>
+        `;
+
+        // Wire live preview stream switches inside drawer
+        const vSel = document.getElementById('vaultVideoSelect');
+        const vPlayer = document.getElementById('vaultVideoPlayer');
+        if (vSel && vPlayer) {
+          vSel.addEventListener('change', () => {
+            vPlayer.src = vSel.value;
+            vPlayer.load();
+          });
+        }
+        const aSel = document.getElementById('vaultAudioSelect');
+        const aPlayer = document.getElementById('vaultAudioPlayer');
+        if (aSel && aPlayer) {
+          aSel.addEventListener('change', () => {
+            aPlayer.src = aSel.value;
+            aPlayer.play().catch(() => {});
+          });
+        }
+        const iSel = document.getElementById('vaultImageSelect');
+        const iImg = document.getElementById('vaultImagePreview');
+        if (iSel && iImg) {
+          iSel.addEventListener('change', () => {
+            iImg.src = iSel.value;
+          });
+        }
+      }
+
+      function buildExportText(identifier, files, mode) {
+        if (!files.length) return '# No files selected';
+        switch (mode) {
+          case 'aria2':
+            return files.map(f => `${f.url}\n  out=${f.name}`).join('\n');
+          case 'curl':
+            return files.map(f => `curl -L --create-dirs -o "${f.name}" "${f.url}"`).join('\n');
+          case 'powershell':
+            return files.map(f => `Invoke-WebRequest -Uri "${f.url}" -OutFile "${f.name.split('/').pop()}"`).join('\n');
+          case 'ia':
+            return `ia download ${identifier} ${files.map(f => `"${f.name}"`).join(' ')}`;
+          case 'json':
+            return JSON.stringify(files.map(f => ({
+              name: f.name, format: f.format, source: f.source, size: f.sizeNum, md5: f.md5, url: f.url
+            })), null, 2);
+          case 'urls':
+          default:
+            return files.map(f => f.url).join('\n');
+        }
+      }
+
+      /* ======================================================================
+         Saved Vault Queue Drawer
+         ========================================================================== */
+      function toggleSaveItem(identifier) {
+        const idx = state.savedItems.findIndex(i => i.identifier === identifier);
+        if (idx >= 0) {
+          state.savedItems.splice(idx, 1);
+          showToast('Removed from Saved Vault');
+        } else {
+          const item = state.rankedItems.find(i => i.identifier === identifier);
+          if (!item) return;
+          state.savedItems.unshift({
+            identifier: item.identifier,
+            titleText: item.titleText,
+            mediatype: item.mediatype,
+            yearNum: item.yearNum,
+            sizeNum: item.sizeNum,
+            formatsList: item.contentFormats.slice(0, 6)
+          });
+          showToast('Saved to Vault Queue');
+        }
+        persistSavedItems();
+        renderResults();
+      }
+
+      function renderQueueDrawer() {
+        if (state.savedItems.length === 0) {
+          el.queueBody.innerHTML = `
+            <div class="empty-state">
+              <h2>Saved Vault is empty</h2>
+              <p>Click <strong>Save to Vault</strong> on any search result to collect movies, concerts, or archives across queries.</p>
+            </div>
+          `;
+          return;
+        }
+        const iaBatch = `ia download ${state.savedItems.map(i => i.identifier).join(' ')}`;
+        const urlList = state.savedItems.map(i => `https://archive.org/details/${encodeURIComponent(i.identifier)}`).join('\n');
+
+        el.queueBody.innerHTML = `
+          <div style="display:flex; flex-direction:column; gap:10px;">
+            ${state.savedItems.map(i => `
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; padding:12px; border-radius:var(--r-sm); background:var(--bg-surface); border:1px solid var(--border-subtle);">
+                <div style="min-width:0;">
+                  <div style="font-weight:600; overflow-wrap:break-word;"><bdi>${escapeHtml(i.titleText)}</bdi></div>
+                  <div class="mono" style="font-size:0.75rem; color:var(--text-secondary);"><bdi>${escapeHtml(i.identifier)}</bdi> · ${escapeHtml(i.mediatype || '')} · ${formatBytes(i.sizeNum)}</div>
+                </div>
+                <div style="display:flex; gap:6px; flex-shrink:0;">
+                  <button type="button" class="btn-secondary" data-inspect-id="${escapeHtml(i.identifier)}">Files</button>
+                  <button type="button" class="btn-ghost" data-remove-saved="${escapeHtml(i.identifier)}">Remove</button>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+
+          <div class="export-panel">
+            <strong>Batch Archive.org CLI &amp; Item Links</strong>
+            <pre class="code-box">${escapeHtml(iaBatch + '\n\n# Item URLs:\n' + urlList)}</pre>
+            <div style="display:flex; gap:8px; margin-top:10px;">
+              <button type="button" class="btn-secondary" data-copy-text="${escapeHtml(iaBatch)}">Copy ia command</button>
+              <button type="button" class="btn-ghost" data-copy-text="${escapeHtml(urlList)}">Copy item URLs</button>
+            </div>
+          </div>
+        `;
+      }
+
+      /* ======================================================================
+         Event Handlers & Execution Flow
+         ========================================================================== */
+      async function executeSearch(queryText) {
+        const q = queryText.trim();
+        if (!q) {
+          showToast('Enter keywords or an Archive.org URL to scrape');
+          el.queryInput.focus();
+          return;
+        }
+        state.query = q;
+        el.searchSubmitBtn.disabled = true;
+        el.searchBtnLabel.textContent = 'Scraping…';
+        announce(`Searching Archive.org for ${q}`);
+
+        el.resultsContainer.innerHTML = `
+          <div class="empty-state">
+            <h2>Querying Archive.org across multiple pools…</h2>
+            <p>Fetching title matches, popularity leaders, and format metadata for <span class="mono">${escapeHtml(q)}</span>.</p>
+          </div>
+        `;
+
+        try {
+          await runArchiveSearch(q);
+          announce(`Found ${state.numFound} matches, ranked ${state.visibleItems.length} visible items.`);
+        } catch (err) {
+          el.telemetrySection.hidden = true;
+          el.stageToolbar.hidden = true;
+          el.resultsContainer.innerHTML = `
+            <div class="empty-state">
+              <h2>Archive.org request failed</h2>
+              <p>${escapeHtml(err.message)}. Check your internet connection or simplify advanced query operators.</p>
+            </div>
+          `;
+          announce(`Search failed: ${err.message}`);
+        } finally {
+          el.searchSubmitBtn.disabled = false;
+          el.searchBtnLabel.textContent = 'Scrape & Rank';
+        }
+      }
+
+      el.themeToggleBtn.addEventListener('click', () => {
+        const cur = el.html.getAttribute('data-theme') || 'dark';
+        applyTheme(cur === 'dark' ? 'paper' : 'dark');
+      });
+
+      el.queryInput.addEventListener('input', () => {
+        el.clearQueryBtn.hidden = el.queryInput.value.length === 0;
+      });
+
+      el.clearQueryBtn.addEventListener('click', () => {
+        el.queryInput.value = '';
+        el.clearQueryBtn.hidden = true;
+        el.queryInput.focus();
+      });
+
+      el.searchForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        executeSearch(el.queryInput.value);
+      });
+
+      // Media Scope Tabs
+      document.querySelectorAll('.scope-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.scope-btn').forEach(b => b.setAttribute('aria-pressed', 'false'));
+          btn.setAttribute('aria-pressed', 'true');
+          state.scope = btn.getAttribute('data-scope') || 'all';
+          if (state.query) executeSearch(state.query);
+        });
+      });
+
+      // Preset Chips
+      document.querySelectorAll('[data-preset-q]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const pq = btn.getAttribute('data-preset-q');
+          const ps = btn.getAttribute('data-preset-scope') || 'all';
+          el.queryInput.value = pq;
+          el.clearQueryBtn.hidden = false;
+          state.scope = ps;
+          document.querySelectorAll('.scope-btn').forEach(b => {
+            b.setAttribute('aria-pressed', String(b.getAttribute('data-scope') === ps));
+          });
+          executeSearch(pq);
+        });
+      });
+
+      el.sortSelect.addEventListener('change', () => {
+        state.sort = el.sortSelect.value;
+        if (state.rawDocs.length) recalculateRankAndRender();
+      });
+
+      el.qualitySelect.addEventListener('change', () => {
+        state.qualityPreset = el.qualitySelect.value;
+        if (state.query) executeSearch(state.query);
+      });
+
+      el.depthSelect.addEventListener('change', () => {
+        state.depth = el.depthSelect.value;
+        if (state.query) executeSearch(state.query);
+      });
+
+      el.minDownloadsSelect.addEventListener('change', () => {
+        state.minDownloads = Number(el.minDownloadsSelect.value) || 0;
+        if (state.rawDocs.length) recalculateRankAndRender();
+      });
+
+      [el.yearFrom, el.yearTo].forEach(inp => {
+        inp.addEventListener('change', () => {
+          state.yearFrom = el.yearFrom.value;
+          state.yearTo = el.yearTo.value;
+          if (state.query) executeSearch(state.query);
+        });
+      });
+
+      el.showMathToggle.addEventListener('change', () => {
+        state.showMath = el.showMathToggle.checked;
+        if (state.rawDocs.length) renderResults();
+      });
+
+      el.resetFiltersBtn.addEventListener('click', () => {
+        state.activeFormatFilter = null;
+        state.activeMediaFacet = null;
+        recalculateRankAndRender();
+      });
+
+      // Telemetry legend & format facet clicks (event delegation)
+      el.telemetrySection.addEventListener('click', (e) => {
+        const mediaBtn = e.target.closest('[data-media-facet]');
+        if (mediaBtn) {
+          const val = mediaBtn.getAttribute('data-media-facet');
+          state.activeMediaFacet = state.activeMediaFacet === val ? null : val;
+          recalculateRankAndRender();
+          return;
+        }
+        const fmtBtn = e.target.closest('[data-format-facet]');
+        if (fmtBtn) {
+          const val = fmtBtn.getAttribute('data-format-facet');
+          state.activeFormatFilter = state.activeFormatFilter === val ? null : val;
+          recalculateRankAndRender();
+        }
+      });
+
+      // View mode tabs
+      [el.tabCards, el.tabLedger, el.tabMatrix].forEach(tab => {
+        tab.addEventListener('click', () => {
+          state.viewMode = tab.getAttribute('data-view');
+          renderResults();
+        });
+      });
+
+      el.batchScrape10Btn.addEventListener('click', () => batchScrapeTop(10));
+      el.batchScrape25Btn.addEventListener('click', () => batchScrapeTop(25));
+      el.abortBatchBtn.addEventListener('click', () => {
+        if (state.batchAbortController) state.batchAbortController.abort();
+      });
+
+      el.exportItemsCsvBtn.addEventListener('click', () => {
+        const headers = ['rank', 'score', 'identifier', 'title', 'mediatype', 'year', 'downloads', 'rating', 'size_bytes', 'formats', 'url'];
+        const lines = [headers.join(',')];
+        state.visibleItems.forEach((it, idx) => {
+          const row = [
+            idx + 1,
+            it.rankScore,
+            it.identifier,
+            it.titleText,
+            it.mediatype || '',
+            it.yearNum || '',
+            it.downloadsNum,
+            it.ratingNum || '',
+            it.sizeNum,
+            it.contentFormats.join(' | '),
+            `https://archive.org/details/${encodeURIComponent(it.identifier)}`
+          ].map(v => `"${String(v).replace(/"/g, '""')}"`);
+          lines.push(row.join(','));
+        });
+        triggerDownloadFile('vaultindex-ranked-items.csv', lines.join('\n'), 'text/csv;charset=utf-8');
+        showToast('Exported ranked CSV');
+      });
+
+      // Delegation inside Results Container (Cards, Ledger, Master Matrix)
+      el.resultsContainer.addEventListener('click', (e) => {
+        const inspectBtn = e.target.closest('[data-inspect-id]');
+        if (inspectBtn) {
+          openVaultDrawer(inspectBtn.getAttribute('data-inspect-id'));
+          return;
+        }
+        const saveBtn = e.target.closest('[data-toggle-save]');
+        if (saveBtn) {
+          toggleSaveItem(saveBtn.getAttribute('data-toggle-save'));
+          return;
+        }
+        const quickBucketBtn = e.target.closest('[data-quick-bucket]');
+        if (quickBucketBtn) {
+          quickAddItemBestToBucket(quickBucketBtn.getAttribute('data-quick-bucket'), quickBucketBtn);
+          return;
+        }
+        if (e.target.id === 'matrixAddBucketBtn') {
+          const mf = state.matrixFilter;
+          const qText = mf.text.trim().toLowerCase();
+          const pool = state.selectedMatrixKeys.size > 0
+            ? state.scrapedFiles.filter(f => state.selectedMatrixKeys.has(f.key))
+            : state.scrapedFiles.filter(f =>
+                (mf.category === 'all' || f.category === mf.category) &&
+                (mf.format === 'all' || f.format === mf.format) &&
+                (!mf.originalsOnly || f.source === 'original') &&
+                (!qText || f.name.toLowerCase().includes(qText))
+              );
+          addFilesToBucket(pool.filter(f => f.category !== 'metadata'));
+          return;
+        }
+        const copyUrlBtn = e.target.closest('[data-copy-url]');
+        if (copyUrlBtn) {
+          copyText(copyUrlBtn.getAttribute('data-copy-url'), 'File URL copied');
+          return;
+        }
+        if (e.target.id === 'matrixCopyUrlsBtn') {
+          const mf = state.matrixFilter;
+          const qText = mf.text.trim().toLowerCase();
+          const pool = state.selectedMatrixKeys.size > 0
+            ? state.scrapedFiles.filter(f => state.selectedMatrixKeys.has(f.key))
+            : state.scrapedFiles.filter(f =>
+                (mf.category === 'all' || f.category === mf.category) &&
+                (mf.format === 'all' || f.format === mf.format) &&
+                (!mf.originalsOnly || f.source === 'original') &&
+                (!qText || f.name.toLowerCase().includes(qText))
+              );
+          copyText(pool.map(f => f.url).join('\n'), `Copied ${pool.length} file URLs`);
+          return;
+        }
+        if (e.target.id === 'matrixExportCsvBtn') {
+          const headers = ['item_rank', 'identifier', 'item_title', 'file_name', 'format', 'source', 'size_bytes', 'width', 'height', 'duration', 'md5', 'url'];
+          const lines = [headers.join(',')];
+          state.scrapedFiles.forEach(f => {
+            const row = [f.itemRank, f.identifier, f.itemTitle, f.name, f.format, f.source, f.sizeNum, f.width, f.height, f.duration, f.md5, f.url]
+              .map(v => `"${String(v).replace(/"/g, '""')}"`);
+            lines.push(row.join(','));
+          });
+          triggerDownloadFile('vaultindex-master-files.csv', lines.join('\n'), 'text/csv;charset=utf-8');
+          showToast('Exported Master File Matrix CSV');
+        }
+      });
+
+      el.resultsContainer.addEventListener('change', (e) => {
+        const chk = e.target.closest('[data-matrix-check]');
+        if (chk) {
+          const k = chk.getAttribute('data-matrix-check');
+          if (chk.checked) state.selectedMatrixKeys.add(k);
+          else state.selectedMatrixKeys.delete(k);
+          renderMasterFileMatrix();
+          return;
+        }
+        if (e.target.id === 'matrixCatSelect') { state.matrixFilter.category = e.target.value; renderMasterFileMatrix(); }
+        if (e.target.id === 'matrixFmtSelect') { state.matrixFilter.format = e.target.value; renderMasterFileMatrix(); }
+        if (e.target.id === 'matrixSortSelect') { state.matrixFilter.sort = e.target.value; renderMasterFileMatrix(); }
+        if (e.target.id === 'matrixOriginalsCheck') { state.matrixFilter.originalsOnly = e.target.checked; renderMasterFileMatrix(); }
+        if (e.target.id === 'matrixBucketSelect') { state.activeBucketId = e.target.value; persistBuckets(); }
+      });
+
+      el.resultsContainer.addEventListener('input', (e) => {
+        if (e.target.id === 'matrixSearchInput') {
+          state.matrixFilter.text = e.target.value;
+          const pos = e.target.selectionStart;
+          renderMasterFileMatrix();
+          const re = document.getElementById('matrixSearchInput');
+          if (re) { re.focus(); re.setSelectionRange(pos, pos); }
+        }
+      });
+
+      // File Vault Drawer events
+      el.closeVaultBtn.addEventListener('click', () => el.vaultDialog.close());
+      el.vaultDialog.addEventListener('close', () => {
+        const vid = document.getElementById('vaultVideoPlayer');
+        const aud = document.getElementById('vaultAudioPlayer');
+        if (vid) vid.pause();
+        if (aud) aud.pause();
+        if (lastTriggerEl && typeof lastTriggerEl.focus === 'function') lastTriggerEl.focus();
+      });
+
+      el.vaultBody.addEventListener('click', (e) => {
+        const catBtn = e.target.closest('[data-vault-cat]');
+        if (catBtn) {
+          state.vaultFilter.category = catBtn.getAttribute('data-vault-cat');
+          const meta = state.metadataCache.get(state.activeVaultId);
+          if (meta) renderVaultContent(state.activeVaultId, meta, state.rankedItems.find(d => d.identifier === state.activeVaultId));
+          return;
+        }
+        const expBtn = e.target.closest('[data-export-mode]');
+        if (expBtn) {
+          state.vaultExportMode = expBtn.getAttribute('data-export-mode');
+          const meta = state.metadataCache.get(state.activeVaultId);
+          if (meta) renderVaultContent(state.activeVaultId, meta, state.rankedItems.find(d => d.identifier === state.activeVaultId));
+          return;
+        }
+        const copyUrlBtn = e.target.closest('[data-copy-url]');
+        if (copyUrlBtn) {
+          copyText(copyUrlBtn.getAttribute('data-copy-url'), 'File URL copied');
+          return;
+        }
+        const addSingleBucketBtn = e.target.closest('[data-add-vault-file]');
+        if (addSingleBucketBtn) {
+          const fname = addSingleBucketBtn.getAttribute('data-add-vault-file');
+          const meta = state.metadataCache.get(state.activeVaultId);
+          const parentItem = state.rankedItems.find(d => d.identifier === state.activeVaultId) || {
+            identifier: state.activeVaultId,
+            titleText: normalizeStr(meta?.metadata?.title) || state.activeVaultId
+          };
+          const rawF = (meta?.files || []).find(f => f.name === fname);
+          if (rawF) {
+            addFilesToBucket([enrichFileRecord(rawF, parentItem, 1)]);
+            renderVaultContent(state.activeVaultId, meta, state.rankedItems.find(d => d.identifier === state.activeVaultId));
+          }
+          return;
+        }
+        if (e.target.id === 'vaultAddSelectedBtn' || e.target.id === 'vaultAddPlayableBtn') {
+          const meta = state.metadataCache.get(state.activeVaultId);
+          if (!meta) return;
+          const parentItem = state.rankedItems.find(d => d.identifier === state.activeVaultId) || {
+            identifier: state.activeVaultId,
+            titleText: normalizeStr(meta?.metadata?.title) || state.activeVaultId
+          };
+          const allEnriched = (meta.files || []).map((f, i) => enrichFileRecord(f, parentItem, i + 1));
+          let toAdd = [];
+          if (e.target.id === 'vaultAddSelectedBtn') {
+            toAdd = allEnriched.filter(f => state.vaultSelectedFiles.has(f.name));
+          } else {
+            // Prefer original or standard playable video/audio, skipping thumbnail/gif noise
+            const playable = allEnriched.filter(f => (f.category === 'video' || f.category === 'audio') && !/\.(gif)$/i.test(f.name));
+            const originals = playable.filter(f => f.source === 'original');
+            toAdd = originals.length > 0 ? originals : playable;
+          }
+          addFilesToBucket(toAdd);
+          renderVaultContent(state.activeVaultId, meta, state.rankedItems.find(d => d.identifier === state.activeVaultId));
+          return;
+        }
+        const prevBtn = e.target.closest('[data-preview-url]');
+        if (prevBtn) {
+          const pType = prevBtn.getAttribute('data-preview-type');
+          const pUrl = prevBtn.getAttribute('data-preview-url');
+          if (pType === 'video') {
+            const vp = document.getElementById('vaultVideoPlayer');
+            const vs = document.getElementById('vaultVideoSelect');
+            if (vs) vs.value = pUrl;
+            if (vp) {
+              vp.src = pUrl;
+              vp.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+              vp.play().catch(() => {});
+            }
+          } else if (pType === 'audio') {
+            const ap = document.getElementById('vaultAudioPlayer');
+            const as = document.getElementById('vaultAudioSelect');
+            if (as) as.value = pUrl;
+            if (ap) {
+              ap.src = pUrl;
+              ap.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+              ap.play().catch(() => {});
+            }
+          } else if (pType === 'image') {
+            const ip = document.getElementById('vaultImagePreview');
+            const is = document.getElementById('vaultImageSelect');
+            if (is) is.value = pUrl;
+            if (ip) {
+              ip.src = pUrl;
+              ip.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            }
+          }
+          return;
+        }
+        if (e.target.id === 'vaultSelectVisibleBtn') {
+          const meta = state.metadataCache.get(state.activeVaultId);
+          if (!meta) return;
+          const vf = state.vaultFilter;
+          const txt = vf.text.trim().toLowerCase();
+          (meta.files || []).forEach(f => {
+            const cat = classifyFileCategory(f);
+            if ((vf.category === 'all' || cat === vf.category) && (!vf.originalsOnly || f.source === 'original') && (!txt || String(f.name).toLowerCase().includes(txt))) {
+              state.vaultSelectedFiles.add(f.name);
+            }
+          });
+          renderVaultContent(state.activeVaultId, meta, state.rankedItems.find(d => d.identifier === state.activeVaultId));
+          return;
+        }
+        if (e.target.id === 'vaultSelectNoneBtn') {
+          state.vaultSelectedFiles.clear();
+          const meta = state.metadataCache.get(state.activeVaultId);
+          if (meta) renderVaultContent(state.activeVaultId, meta, state.rankedItems.find(d => d.identifier === state.activeVaultId));
+          return;
+        }
+        if (e.target.id === 'copyVaultExportBtn') {
+          const box = document.getElementById('vaultExportBox');
+          if (box) copyText(box.textContent, 'Export script copied');
+          return;
+        }
+        if (e.target.id === 'downloadVaultExportBtn') {
+          const box = document.getElementById('vaultExportBox');
+          if (!box) return;
+          const extMap = { urls: 'txt', aria2: 'txt', curl: 'sh', powershell: 'ps1', ia: 'sh', json: 'json' };
+          const ext = extMap[state.vaultExportMode] || 'txt';
+          triggerDownloadFile(`${state.activeVaultId}-files.${ext}`, box.textContent);
+          showToast(`Saved ${state.activeVaultId}-files.${ext}`);
+        }
+      });
+
+      el.vaultBody.addEventListener('change', (e) => {
+        const chk = e.target.closest('[data-vault-file]');
+        if (chk) {
+          const name = chk.getAttribute('data-vault-file');
+          if (chk.checked) state.vaultSelectedFiles.add(name);
+          else state.vaultSelectedFiles.delete(name);
+          const meta = state.metadataCache.get(state.activeVaultId);
+          if (meta) renderVaultContent(state.activeVaultId, meta, state.rankedItems.find(d => d.identifier === state.activeVaultId));
+          return;
+        }
+        if (e.target.id === 'vaultOriginalsCheck') {
+          state.vaultFilter.originalsOnly = e.target.checked;
+          const meta = state.metadataCache.get(state.activeVaultId);
+          if (meta) renderVaultContent(state.activeVaultId, meta, state.rankedItems.find(d => d.identifier === state.activeVaultId));
+        }
+        if (e.target.id === 'vaultActiveBucketSelect') {
+          state.activeBucketId = e.target.value;
+          persistBuckets();
+        }
+      });
+
+      el.vaultBody.addEventListener('input', (e) => {
+        if (e.target.id === 'vaultSearchInput') {
+          state.vaultFilter.text = e.target.value;
+          const pos = e.target.selectionStart;
+          const meta = state.metadataCache.get(state.activeVaultId);
+          if (meta) renderVaultContent(state.activeVaultId, meta, state.rankedItems.find(d => d.identifier === state.activeVaultId));
+          const re = document.getElementById('vaultSearchInput');
+          if (re) { re.focus(); re.setSelectionRange(pos, pos); }
+        }
+      });
+
+      // Saved Queue Dialog events
+      el.savedQueueBtn.addEventListener('click', () => {
+        renderQueueDrawer();
+        el.queueDialog.showModal();
+      });
+      el.closeQueueBtn.addEventListener('click', () => el.queueDialog.close());
+      el.clearQueueBtn.addEventListener('click', () => {
+        state.savedItems = [];
+        persistSavedItems();
+        renderQueueDrawer();
+        if (state.rawDocs.length) renderResults();
+      });
+      el.queueBody.addEventListener('click', (e) => {
+        const rem = e.target.closest('[data-remove-saved]');
+        if (rem) {
+          const id = rem.getAttribute('data-remove-saved');
+          state.savedItems = state.savedItems.filter(i => i.identifier !== id);
+          persistSavedItems();
+          renderQueueDrawer();
+          if (state.rawDocs.length) renderResults();
+          return;
+        }
+        const ins = e.target.closest('[data-inspect-id]');
+        if (ins) {
+          el.queueDialog.close();
+          openVaultDrawer(ins.getAttribute('data-inspect-id'));
+          return;
+        }
+        const cp = e.target.closest('[data-copy-text]');
+        if (cp) {
+          copyText(cp.getAttribute('data-copy-text'));
+        }
+      });
+
+      /* ======================================================================
+         Stream Buckets & M3U/M3U8 Playlist Studio (VLC / Kodi / IPTV)
+         ====================================================================== */
+      function addFilesToBucket(fileRecords, targetBucketId = state.activeBucketId) {
+        if (!fileRecords || fileRecords.length === 0) {
+          showToast('No files matched to add');
+          return 0;
+        }
+        let bucket = state.buckets.find(b => b.id === targetBucketId) || getActiveBucket();
+        if (!bucket) return 0;
+
+        const existingUrls = new Set(bucket.tracks.map(t => t.url));
+        let added = 0;
+        for (const f of fileRecords) {
+          if (!f || !f.url || existingUrls.has(f.url)) continue;
+          existingUrls.add(f.url);
+          bucket.tracks.push({
+            id: `t_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+            title: f.trackTitle || f.itemTitle || f.name || f.url,
+            url: f.url,
+            durationSec: Number.isFinite(f.durationSec) ? f.durationSec : -1,
+            format: f.format || 'Stream',
+            category: f.category || 'video',
+            identifier: f.identifier || '',
+            logo: f.identifier ? `https://archive.org/services/img/${encodeURIComponent(f.identifier)}` : '',
+            group: bucket.name
+          });
+          added++;
+        }
+        persistBuckets();
+        if (added > 0) {
+          showToast(`Added ${added} stream${added === 1 ? '' : 's'} to "${bucket.name}"`);
+        } else {
+          showToast(`Already in "${bucket.name}"`);
+        }
+        return added;
+      }
+
+      async function quickAddItemBestToBucket(identifier, btnEl) {
+        const origLabel = btnEl ? btnEl.textContent : '';
+        if (btnEl) {
+          btnEl.disabled = true;
+          btnEl.textContent = 'Adding…';
+        }
+        try {
+          const meta = await fetchItemMetadata(identifier);
+          const item = state.rankedItems.find(d => d.identifier === identifier) || {
+            identifier,
+            titleText: normalizeStr(meta?.metadata?.title) || identifier
+          };
+          const enriched = (meta.files || []).map((f, i) => enrichFileRecord(f, item, i + 1));
+
+          // Score candidate playable files (video & audio) to pick highest-quality stream
+          const candidates = enriched.filter(f =>
+            (f.category === 'video' || f.category === 'audio') &&
+            !/\.(gif)$/i.test(f.name) &&
+            f.sizeNum !== 0
+          );
+
+          if (candidates.length === 0) {
+            showToast('No playable video/audio stream found in item');
+            return;
+          }
+
+          const scorePlayable = (f) => {
+            let s = 0;
+            if (f.source === 'original') s += 35;
+            if (/\.(mp4|mpeg4|mkv|webm|m4v|mov|avi|mpg|mpeg|flac|mp3|ogg|oga|m4a|wav)$/i.test(f.name)) s += 28;
+            if (HIGH_QUALITY_VIDEO_FORMATS.has(f.format) || LOSSLESS_AUDIO_FORMATS.has(f.format)) s += 20;
+            if (f.format === 'Matroska' || f.format === 'h.264 HD' || f.format === 'MPEG4' || f.format === '24bit Flac' || f.format === 'Flac' || f.format === 'FLAC') s += 16;
+            if (f.height && f.width) s += Math.min(35, (f.width * f.height) / 10000);
+            if (/smaller|512kb|64kb|_low/i.test(f.name)) s -= 25;
+            s += Math.min(14, Math.log10((f.sizeNum || 1) + 1) * 1.4);
+            return s;
+          };
+
+          candidates.sort((a, b) => scorePlayable(b) - scorePlayable(a));
+          addFilesToBucket([candidates[0]]);
+        } catch (err) {
+          showToast(`Failed to scrape item: ${err.message}`);
+        } finally {
+          if (btnEl) {
+            btnEl.disabled = false;
+            btnEl.textContent = origLabel;
+          }
+        }
+      }
+
+      function generateBucketPlaylist(bucket, mode) {
+        const tracks = bucket?.tracks || [];
+        if (tracks.length === 0) {
+          return mode === 'json' ? '[]' : '# Bucket is empty — add streams from search results or paste a direct URL above.';
+        }
+
+        const safeAttr = (val) => String(val || '').replace(/"/g, "'").replace(/[\r\n]+/g, ' ').trim();
+        const safeTitle = (val) => String(val || 'Untitled Stream').replace(/[\r\n]+/g, ' ').trim();
+
+        if (mode === 'm3u8' || mode === 'm3u') {
+          const lines = ['#EXTM3U', `#PLAYLIST:${safeTitle(bucket.name)}`];
+          for (const t of tracks) {
+            const dur = Number.isFinite(t.durationSec) ? Math.round(t.durationSec) : -1;
+            lines.push(`#EXTINF:${dur},${safeTitle(t.title)}`);
+            lines.push(t.url);
+          }
+          return lines.join('\n') + '\n';
+        }
+
+        if (mode === 'm3u8_iptv') {
+          const lines = ['#EXTM3U', `#PLAYLIST:${safeTitle(bucket.name)}`];
+          for (const t of tracks) {
+            const dur = Number.isFinite(t.durationSec) ? Math.round(t.durationSec) : -1;
+            const logoAttr = t.logo ? ` tvg-logo="${safeAttr(t.logo)}"` : '';
+            const grpAttr = ` group-title="${safeAttr(bucket.name)}"`;
+            lines.push(`#EXTINF:${dur}${logoAttr}${grpAttr},${safeTitle(t.title)}`);
+            lines.push(t.url);
+          }
+          return lines.join('\n') + '\n';
+        }
+
+        if (mode === 'strm_ps') {
+          const folder = bucket.slug || 'vault-strm';
+          const lines = [`New-Item -ItemType Directory -Force -Path ".\\${folder}" | Out-Null`];
+          tracks.forEach((t, idx) => {
+            const cleanName = safeTitle(t.title).replace(/[<>:"/\\|?*]+/g, '_').slice(0, 80);
+            lines.push(`Set-Content -Path ".\\${folder}\\${String(idx + 1).padStart(2, '0')} - ${cleanName}.strm" -Value "${t.url}" -Encoding UTF8`);
+          });
+          return lines.join('\n');
+        }
+
+        if (mode === 'json') {
+          return JSON.stringify({ name: bucket.name, slug: bucket.slug, tracks }, null, 2);
+        }
+
+        return tracks.map(t => t.url).join('\n');
+      }
+
+      async function probeLocalPlaylistServer() {
+        const bases = [];
+        if (window.location.protocol.startsWith('http') && (window.location.hostname === '127.0.0.1' || window.location.hostname === 'localhost')) {
+          bases.push(window.location.origin);
+        }
+        if (!bases.includes('http://127.0.0.1:8765')) {
+          bases.push('http://127.0.0.1:8765');
+        }
+        for (const base of bases) {
+          try {
+            const ctrl = new AbortController();
+            const timer = setTimeout(() => ctrl.abort(), 1400);
+            const r = await fetch(`${base}/api/health`, { signal: ctrl.signal });
+            clearTimeout(timer);
+            if (r.ok) {
+              const info = await r.json();
+              if (info && info.ok) {
+                state.localServerInfo = { ...info, base };
+                return state.localServerInfo;
+              }
+            }
+          } catch {}
+        }
+        state.localServerInfo = null;
+        return null;
+      }
+
+      async function publishBucketToLocalServer(bucket) {
+        const info = await probeLocalPlaylistServer();
+        if (!info) {
+          showToast('Start open-local.bat or open-lan.bat to serve live M3U8 links');
+          renderBucketsDrawer();
+          return;
+        }
+        const m3u8 = generateBucketPlaylist(bucket, state.bucketExportFormat === 'm3u8_iptv' ? 'm3u8_iptv' : 'm3u8');
+        const m3u = generateBucketPlaylist(bucket, 'm3u');
+        try {
+          const res = await fetch(`${info.base}/api/playlists`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ slug: bucket.slug || slugifyBucketName(bucket.name), m3u8, m3u })
+          });
+          const data = await res.json();
+          if (!res.ok || !data.ok) throw new Error(data.error || 'Publish failed');
+          state.publishedUrls[bucket.id] = data;
+          showToast('Live M3U8 link published for VLC / Kodi');
+          renderBucketsDrawer();
+        } catch (err) {
+          showToast(`Publish failed: ${err.message}`);
+        }
+      }
+
+      function renderBucketsDrawer() {
+        const bucket = getActiveBucket();
+        if (!bucket) return;
+        const mode = state.bucketExportFormat;
+        const playlistText = generateBucketPlaylist(bucket, mode);
+        const pub = state.publishedUrls[bucket.id];
+        const srv = state.localServerInfo;
+
+        const tracksHtml = bucket.tracks.length === 0
+          ? `<tr><td colspan="5" style="text-align:center; padding:24px; color:var(--text-secondary);">This bucket has no streams yet. Click <strong>+ Add to bucket</strong> on any search card, inspect files, or paste a link below.</td></tr>`
+          : bucket.tracks.map((t, idx) => {
+              const durLabel = t.durationSec > 0 ? formatDuration(t.durationSec) : '—';
+              return `
+                <tr>
+                  <td class="tabular" style="width:42px;">${idx + 1}</td>
+                  <td style="min-width:220px;">
+                    <input class="mini-input" type="text" value="${escapeHtml(t.title)}" data-bucket-track-title="${escapeHtml(t.id)}" aria-label="Track ${idx + 1} title" />
+                    <div class="mono" style="font-size:0.7rem; color:var(--text-secondary); margin-top:3px; overflow-wrap:break-word;"><bdi>${escapeHtml(t.url)}</bdi></div>
+                  </td>
+                  <td><span class="fmt-pill">${escapeHtml(t.format || 'Stream')}</span></td>
+                  <td class="tabular" style="white-space:nowrap;">${durLabel}</td>
+                  <td>
+                    <div style="display:flex; gap:5px; white-space:nowrap;">
+                      <button type="button" class="btn-ghost" style="min-height:30px; padding:4px 8px; font-size:0.8125rem;" data-bucket-preview="${escapeHtml(t.id)}" title="Test stream in browser">Play</button>
+                      <button type="button" class="btn-ghost" style="min-height:30px; padding:4px 8px; font-size:0.8125rem;" data-bucket-move-up="${escapeHtml(t.id)}" ${idx === 0 ? 'disabled' : ''} aria-label="Move track up">↑</button>
+                      <button type="button" class="btn-ghost" style="min-height:30px; padding:4px 8px; font-size:0.8125rem;" data-bucket-move-down="${escapeHtml(t.id)}" ${idx === bucket.tracks.length - 1 ? 'disabled' : ''} aria-label="Move track down">↓</button>
+                      <button type="button" class="btn-ghost" style="min-height:30px; padding:4px 8px; font-size:0.8125rem;" data-bucket-remove="${escapeHtml(t.id)}" aria-label="Remove track">Remove</button>
+                    </div>
+                  </td>
+                </tr>
+              `;
+            }).join('');
+
+        el.bucketsBody.innerHTML = `
+          <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; justify-content:space-between; padding:12px; border-radius:var(--r-md); background:var(--bg-surface); border:1px solid var(--border-subtle);">
+            <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; flex:1 1 260px; min-width:0;">
+              <label class="sr-only" for="bucketSelect">Select stream bucket</label>
+              <select class="select-control" id="bucketSelect" style="width:auto; min-width:200px;">
+                ${state.buckets.map(b => `<option value="${escapeHtml(b.id)}" ${b.id === bucket.id ? 'selected' : ''}>${escapeHtml(b.name)} (${b.tracks.length} streams)</option>`).join('')}
+              </select>
+              <button type="button" class="btn-secondary" id="toggleNewBucketBtn">+ New bucket</button>
+              <button type="button" class="btn-ghost" id="toggleRenameBucketBtn">Rename</button>
+              <button type="button" class="btn-ghost" id="deleteBucketBtn" ${state.buckets.length <= 1 ? 'disabled' : ''}>Delete</button>
+            </div>
+            <button type="button" class="btn-ghost" id="clearBucketTracksBtn" ${bucket.tracks.length === 0 ? 'disabled' : ''}>Clear tracks</button>
+          </div>
+
+          ${state.bucketNewOpen ? `
+            <form id="newBucketForm" style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; padding:10px 12px; border-radius:var(--r-sm); background:var(--bg-elevated); border:1px solid var(--border-control);">
+              <input class="mini-input" id="newBucketNameInput" type="text" placeholder="New bucket name (e.g. Silent Cinema or Dead 77 FLAC)" style="flex:1 1 220px;" required />
+              <button type="submit" class="btn-secondary">Create bucket</button>
+              <button type="button" class="btn-ghost" id="cancelNewBucketBtn">Cancel</button>
+            </form>
+          ` : ''}
+
+          ${state.bucketRenameOpen ? `
+            <form id="renameBucketForm" style="display:flex; flex-wrap:wrap; gap:8px; align-items:center; padding:10px 12px; border-radius:var(--r-sm); background:var(--bg-elevated); border:1px solid var(--border-control);">
+              <input class="mini-input" id="renameBucketInput" type="text" value="${escapeHtml(bucket.name)}" style="flex:1 1 220px;" required />
+              <button type="submit" class="btn-secondary">Save name</button>
+              <button type="button" class="btn-ghost" id="cancelRenameBucketBtn">Cancel</button>
+            </form>
+          ` : ''}
+
+          <div id="bucketPreviewHost" hidden class="preview-stage"></div>
+
+          <form id="manualTrackForm" class="manual-track-form">
+            <input class="mini-input" id="manualTitleInput" type="text" placeholder="Stream title (optional)" aria-label="Custom stream title" />
+            <input class="mini-input" id="manualUrlInput" type="url" placeholder="Paste direct stream URL (https://archive.org/download/...)" aria-label="Custom direct stream URL" required />
+            <input class="mini-input tabular" id="manualDurInput" type="text" placeholder="mm:ss" aria-label="Optional duration" />
+            <button type="submit" class="btn-secondary">Add link</button>
+          </form>
+
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Title &amp; direct link</th>
+                  <th>Format</th>
+                  <th>Duration</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>${tracksHtml}</tbody>
+            </table>
+          </div>
+
+          <div class="export-panel">
+            <div style="display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px;">
+              <div>
+                <strong>M3U / M3U8 Playlist Extractor</strong>
+                <span class="tabular" style="font-size:0.8125rem; color:var(--text-secondary); margin-inline-start:8px;">(${bucket.tracks.length} streams · <span class="mono">${escapeHtml(bucket.slug)}.m3u8</span>)</span>
+              </div>
+              <div style="display:flex; flex-wrap:wrap; gap:6px;">
+                ${[
+                  ['m3u8', 'VLC / Kodi (.m3u8)'],
+                  ['m3u8_iptv', 'IPTV Extended (.m3u8)'],
+                  ['m3u', 'Classic (.m3u)'],
+                  ['strm_ps', 'Kodi .strm script'],
+                  ['urls', 'Direct URLs'],
+                  ['json', 'JSON']
+                ].map(([m, lbl]) => `
+                  <button type="button" class="chip-btn" data-bucket-mode="${m}" aria-pressed="${mode === m}">${lbl}</button>
+                `).join('')}
+              </div>
+            </div>
+
+            <pre class="code-box" id="bucketExportPreview">${escapeHtml(playlistText)}</pre>
+
+            <div style="display:flex; flex-wrap:wrap; gap:8px; margin-top:12px; align-items:center;">
+              <button type="button" class="btn-primary" style="min-height:38px; padding:8px 16px;" id="downloadBucketM3u8Btn" ${bucket.tracks.length === 0 ? 'disabled' : ''}>Download .m3u8</button>
+              <button type="button" class="btn-secondary" id="downloadBucketM3uBtn" ${bucket.tracks.length === 0 ? 'disabled' : ''}>Download .m3u</button>
+              <button type="button" class="btn-ghost" id="copyBucketPlaylistBtn" ${bucket.tracks.length === 0 ? 'disabled' : ''}>Copy playlist</button>
+              <button type="button" class="btn-secondary" id="publishLiveM3u8Btn" ${bucket.tracks.length === 0 ? 'disabled' : ''}>
+                ${srv ? 'Publish live .m3u8 URL' : 'Check local server'}
+              </button>
+            </div>
+
+            <div style="margin-top:12px; padding:10px 12px; border-radius:var(--r-sm); background:var(--bg-inset); border:1px solid var(--border-subtle); font-size:0.8125rem;">
+              ${srv ? `
+                ${pub ? `
+                  <div style="display:flex; flex-direction:column; gap:6px;">
+                    <strong style="color:var(--status-success-text);">Live HTTP playlist ready for VLC / Kodi</strong>
+                    <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
+                      <span class="mono" style="overflow-wrap:anywhere;">${escapeHtml(pub.m3u8_url)}</span>
+                      <button type="button" class="btn-ghost" style="min-height:28px; padding:3px 8px;" data-copy-url="${escapeHtml(pub.m3u8_url)}">Copy M3U8 link</button>
+                      <button type="button" class="btn-ghost" style="min-height:28px; padding:3px 8px;" data-copy-url="${escapeHtml(pub.m3u_url)}">Copy M3U link</button>
+                    </div>
+                    ${pub.lan_m3u8_url ? `
+                      <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
+                        <span style="color:var(--text-secondary);">LAN URL (TV / Kodi):</span>
+                        <span class="mono" style="overflow-wrap:anywhere;">${escapeHtml(pub.lan_m3u8_url)}</span>
+                        <button type="button" class="btn-ghost" style="min-height:28px; padding:3px 8px;" data-copy-url="${escapeHtml(pub.lan_m3u8_url)}">Copy LAN link</button>
+                      </div>
+                    ` : `<span style="color:var(--text-secondary);">Tip: Run <span class="mono">open-lan.bat</span> instead of <span class="mono">open-local.bat</span> if Kodi is on another device on your Wi-Fi.</span>`}
+                  </div>
+                ` : `
+                  <span style="color:var(--text-secondary);">Local playlist server detected on <span class="mono">${escapeHtml(srv.base)}</span>. Click <strong>Publish live .m3u8 URL</strong> to mint a streamable HTTP link for VLC (<span class="mono">Ctrl+N</span>) or Kodi.</span>
+                `}
+              ` : `
+                <span style="color:var(--text-secondary);">
+                  <strong>VLC / Kodi import:</strong> Download the <span class="mono">.m3u8</span> or <span class="mono">.m3u</span> file above directly, or launch <span class="mono">open-local.bat</span> / <span class="mono">open-lan.bat</span> to publish a live <span class="mono">http://.../playlists/${escapeHtml(bucket.slug)}.m3u8</span> URL.
+                </span>
+              `}
+            </div>
+          </div>
+        `;
+      }
+
+      // Buckets Drawer Events
+      el.bucketsBtn.addEventListener('click', async () => {
+        renderBucketsDrawer();
+        el.bucketsDialog.showModal();
+        const found = await probeLocalPlaylistServer();
+        if (found && el.bucketsDialog.open) renderBucketsDrawer();
+      });
+
+      el.closeBucketsBtn.addEventListener('click', () => el.bucketsDialog.close());
+      el.bucketsDialog.addEventListener('close', () => {
+        const host = document.getElementById('bucketPreviewHost');
+        if (host) host.innerHTML = '';
+      });
+
+      el.bucketsBody.addEventListener('click', (e) => {
+        const bucket = getActiveBucket();
+        if (!bucket) return;
+
+        if (e.target.id === 'toggleNewBucketBtn') {
+          state.bucketNewOpen = !state.bucketNewOpen;
+          state.bucketRenameOpen = false;
+          renderBucketsDrawer();
+          document.getElementById('newBucketNameInput')?.focus();
+          return;
+        }
+        if (e.target.id === 'cancelNewBucketBtn') {
+          state.bucketNewOpen = false;
+          renderBucketsDrawer();
+          return;
+        }
+        if (e.target.id === 'toggleRenameBucketBtn') {
+          state.bucketRenameOpen = !state.bucketRenameOpen;
+          state.bucketNewOpen = false;
+          renderBucketsDrawer();
+          document.getElementById('renameBucketInput')?.focus();
+          return;
+        }
+        if (e.target.id === 'cancelRenameBucketBtn') {
+          state.bucketRenameOpen = false;
+          renderBucketsDrawer();
+          return;
+        }
+        if (e.target.id === 'deleteBucketBtn') {
+          if (state.buckets.length <= 1) return;
+          state.buckets = state.buckets.filter(b => b.id !== bucket.id);
+          state.activeBucketId = state.buckets[0].id;
+          persistBuckets();
+          renderBucketsDrawer();
+          showToast(`Deleted "${bucket.name}"`);
+          return;
+        }
+        if (e.target.id === 'clearBucketTracksBtn') {
+          bucket.tracks = [];
+          persistBuckets();
+          renderBucketsDrawer();
+          return;
+        }
+
+        const modeBtn = e.target.closest('[data-bucket-mode]');
+        if (modeBtn) {
+          state.bucketExportFormat = modeBtn.getAttribute('data-bucket-mode');
+          renderBucketsDrawer();
+          return;
+        }
+
+        const copyBtn = e.target.closest('[data-copy-url]');
+        if (copyBtn) {
+          copyText(copyBtn.getAttribute('data-copy-url'), 'Playlist URL copied');
+          return;
+        }
+
+        const upBtn = e.target.closest('[data-bucket-move-up]');
+        if (upBtn) {
+          const tid = upBtn.getAttribute('data-bucket-move-up');
+          const i = bucket.tracks.findIndex(t => t.id === tid);
+          if (i > 0) {
+            [bucket.tracks[i - 1], bucket.tracks[i]] = [bucket.tracks[i], bucket.tracks[i - 1]];
+            persistBuckets();
+            renderBucketsDrawer();
+          }
+          return;
+        }
+
+        const dnBtn = e.target.closest('[data-bucket-move-down]');
+        if (dnBtn) {
+          const tid = dnBtn.getAttribute('data-bucket-move-down');
+          const i = bucket.tracks.findIndex(t => t.id === tid);
+          if (i >= 0 && i < bucket.tracks.length - 1) {
+            [bucket.tracks[i], bucket.tracks[i + 1]] = [bucket.tracks[i + 1], bucket.tracks[i]];
+            persistBuckets();
+            renderBucketsDrawer();
+          }
+          return;
+        }
+
+        const remBtn = e.target.closest('[data-bucket-remove]');
+        if (remBtn) {
+          const tid = remBtn.getAttribute('data-bucket-remove');
+          bucket.tracks = bucket.tracks.filter(t => t.id !== tid);
+          persistBuckets();
+          renderBucketsDrawer();
+          return;
+        }
+
+        const prevBtn = e.target.closest('[data-bucket-preview]');
+        if (prevBtn) {
+          const tid = prevBtn.getAttribute('data-bucket-preview');
+          const t = bucket.tracks.find(x => x.id === tid);
+          const host = document.getElementById('bucketPreviewHost');
+          if (t && host) {
+            const isAudio = t.category === 'audio' || /\.(mp3|flac|ogg|oga|wav|m4a|opus)$/i.test(t.url);
+            host.hidden = false;
+            host.innerHTML = isAudio
+              ? `<div class="preview-head"><strong>Preview: ${escapeHtml(t.title)}</strong></div><audio class="preview-audio" controls autoplay src="${escapeHtml(t.url)}"></audio>`
+              : `<div class="preview-head"><strong>Preview: ${escapeHtml(t.title)}</strong></div><video class="preview-video" controls autoplay src="${escapeHtml(t.url)}"></video>`;
+          }
+          return;
+        }
+
+        if (e.target.id === 'downloadBucketM3u8Btn') {
+          const m3u8Mode = state.bucketExportFormat === 'm3u8_iptv' ? 'm3u8_iptv' : 'm3u8';
+          triggerDownloadFile(`${bucket.slug}.m3u8`, generateBucketPlaylist(bucket, m3u8Mode), 'application/vnd.apple.mpegurl;charset=utf-8');
+          showToast(`Saved ${bucket.slug}.m3u8`);
+          return;
+        }
+        if (e.target.id === 'downloadBucketM3uBtn') {
+          triggerDownloadFile(`${bucket.slug}.m3u`, generateBucketPlaylist(bucket, 'm3u'), 'audio/x-mpegurl;charset=utf-8');
+          showToast(`Saved ${bucket.slug}.m3u`);
+          return;
+        }
+        if (e.target.id === 'copyBucketPlaylistBtn') {
+          copyText(generateBucketPlaylist(bucket, state.bucketExportFormat), 'Playlist copied');
+          return;
+        }
+        if (e.target.id === 'publishLiveM3u8Btn') {
+          publishBucketToLocalServer(bucket);
+        }
+      });
+
+      el.bucketsBody.addEventListener('submit', (e) => {
+        if (e.target.id === 'newBucketForm') {
+          e.preventDefault();
+          const name = (document.getElementById('newBucketNameInput')?.value || '').trim();
+          if (!name) return;
+          const nb = {
+            id: `b_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+            name,
+            slug: slugifyBucketName(name),
+            tracks: []
+          };
+          state.buckets.push(nb);
+          state.activeBucketId = nb.id;
+          state.bucketNewOpen = false;
+          persistBuckets();
+          renderBucketsDrawer();
+          showToast(`Created bucket "${name}"`);
+          return;
+        }
+
+        if (e.target.id === 'renameBucketForm') {
+          e.preventDefault();
+          const name = (document.getElementById('renameBucketInput')?.value || '').trim();
+          const bucket = getActiveBucket();
+          if (!name || !bucket) return;
+          bucket.name = name;
+          bucket.slug = slugifyBucketName(name);
+          state.bucketRenameOpen = false;
+          persistBuckets();
+          renderBucketsDrawer();
+          showToast(`Renamed bucket to "${name}"`);
+          return;
+        }
+
+        if (e.target.id === 'manualTrackForm') {
+          e.preventDefault();
+          const url = (document.getElementById('manualUrlInput')?.value || '').trim();
+          if (!url) return;
+          const titleRaw = (document.getElementById('manualTitleInput')?.value || '').trim();
+          const durRaw = (document.getElementById('manualDurInput')?.value || '').trim();
+          const fallbackTitle = decodeURIComponent(url.split('/').pop() || 'Direct Stream').replace(/\.[^.]+$/, '');
+          addFilesToBucket([{
+            trackTitle: titleRaw || fallbackTitle,
+            url,
+            durationSec: parseDurationToSeconds(durRaw),
+            format: 'Direct URL',
+            category: /\.(mp3|flac|ogg|wav|m4a)$/i.test(url) ? 'audio' : 'video'
+          }]);
+          renderBucketsDrawer();
+        }
+      });
+
+      el.bucketsBody.addEventListener('change', (e) => {
+        if (e.target.id === 'bucketSelect') {
+          state.activeBucketId = e.target.value;
+          persistBuckets();
+          renderBucketsDrawer();
+          return;
+        }
+        const titleInp = e.target.closest('[data-bucket-track-title]');
+        if (titleInp) {
+          const tid = titleInp.getAttribute('data-bucket-track-title');
+          const bucket = getActiveBucket();
+          const t = bucket?.tracks.find(x => x.id === tid);
+          if (t) {
+            t.title = titleInp.value.trim() || t.title;
+            persistBuckets();
+            const pre = document.getElementById('bucketExportPreview');
+            if (pre) pre.textContent = generateBucketPlaylist(bucket, state.bucketExportFormat);
+          }
+        }
+      });
+
+      // Click backdrop to close native <dialog> cleanly
+      [el.vaultDialog, el.queueDialog, el.bucketsDialog].forEach(dlg => {
+        dlg.addEventListener('click', (e) => {
+          const rect = dlg.getBoundingClientRect();
+          if (e.clientX < rect.left || e.clientX > rect.right || e.clientY < rect.top || e.clientY > rect.bottom) {
+            dlg.close();
+          }
+        });
+      });
+
+      persistSavedItems();
+      persistBuckets();
+
+      // Optional URL parameter launch (?q=...&scope=...&theme=...)
+      const urlParams = new URLSearchParams(window.location.search);
+      const initTheme = urlParams.get('theme');
+      if (initTheme === 'paper' || initTheme === 'dark') applyTheme(initTheme);
+      const initScope = urlParams.get('scope');
+      if (initScope) {
+        state.scope = initScope;
+        document.querySelectorAll('.scope-btn').forEach(b => {
+          b.setAttribute('aria-pressed', String(b.getAttribute('data-scope') === initScope));
+        });
+      }
+      const initQ = urlParams.get('q');
+      if (initQ) {
+        el.queryInput.value = initQ;
+        el.clearQueryBtn.hidden = false;
+        executeSearch(initQ);
+      }
+      if (urlParams.get('buckets') === '1') {
+        renderBucketsDrawer();
+        el.bucketsDialog.showModal();
+        probeLocalPlaylistServer().then(found => {
+          if (found && el.bucketsDialog.open) renderBucketsDrawer();
+        });
+      }
+    })();
+  </script>
+</body>
+</html>
