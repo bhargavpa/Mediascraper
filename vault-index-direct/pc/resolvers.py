@@ -29,6 +29,8 @@ UA_API = "VaultIndexDirect/1.0 (https://github.com/bhargavpa/Mediascraper; media
 VIDEO_EXTS = {".mkv", ".mp4", ".m4v", ".webm", ".avi", ".mov", ".ts", ".m2ts", ".mpg", ".mpeg", ".ogv", ".flv"}
 AUDIO_EXTS = {".flac", ".mp3", ".m4a", ".aac", ".ogg", ".opus", ".wav", ".alac", ".ac3", ".eac3", ".dts", ".wma"}
 SUB_EXTS = {".srt", ".vtt", ".ass", ".ssa", ".sub"}
+DOC_EXTS = {".pdf", ".epub", ".djvu", ".cbz", ".cbr", ".txt", ".mobi"}
+SOFT_EXTS = {".iso", ".zip", ".7z", ".rar", ".tar", ".gz", ".dmg", ".exe", ".msi", ".apk", ".img"}
 MEDIA_EXTS = VIDEO_EXTS | AUDIO_EXTS
 
 HOST_RELIABILITY_SCORE = {
@@ -961,10 +963,16 @@ def resolve_url(url: str) -> list[StreamEntry]:
 # Fast Concurrent Public Search Providers
 # ---------------------------------------------------------------------------
 
-def _search_archive(query: str, limit: int = 8) -> list[StreamEntry]:
+def _search_archive(query: str, limit: int = 8, scope: str = "all") -> list[StreamEntry]:
+    media_clause = {
+        "video": "mediatype:(movies)",
+        "audio": "mediatype:(audio OR etree)",
+        "books": "mediatype:(texts)",
+        "software": "mediatype:(software OR data)",
+    }.get(scope, "mediatype:(movies OR audio)")
     params = urllib.parse.urlencode(
         {
-            "q": f"({query}) AND mediatype:(movies OR audio)",
+            "q": f"({query}) AND {media_clause}",
             "fl[]": ["identifier", "title", "mediatype", "downloads"],
             "sort[]": "downloads desc",
             "rows": limit,
@@ -977,7 +985,7 @@ def _search_archive(query: str, limit: int = 8) -> list[StreamEntry]:
     docs = json.loads(body.decode("utf-8", "ignore")).get("response", {}).get("docs", [])
     results: list[StreamEntry] = []
     with ThreadPoolExecutor(max_workers=6) as ex:
-        futs = [ex.submit(_fetch_archive_best_files, d) for d in docs]
+        futs = [ex.submit(_fetch_archive_best_files, d, scope) for d in docs]
         for fut in as_completed(futs):
             try:
                 results.extend(fut.result())
@@ -986,18 +994,24 @@ def _search_archive(query: str, limit: int = 8) -> list[StreamEntry]:
     return results
 
 
-def _fetch_archive_best_files(doc: dict[str, Any]) -> list[StreamEntry]:
+def _fetch_archive_best_files(doc: dict[str, Any], scope: str = "all") -> list[StreamEntry]:
     ident = doc.get("identifier", "")
     if not ident:
         return []
     title = str(doc.get("title") or ident)
     _, _, _, body, _ = _http_request(f"https://archive.org/metadata/{ident}/files", timeout=7.0)
     files = json.loads(body.decode("utf-8", "ignore")).get("result", [])
+    allowed_exts = {
+        "video": VIDEO_EXTS,
+        "audio": AUDIO_EXTS,
+        "books": DOC_EXTS | MEDIA_EXTS,
+        "software": SOFT_EXTS | MEDIA_EXTS,
+    }.get(scope, MEDIA_EXTS)
     picks: list[StreamEntry] = []
     for f in files:
         fname = f.get("name") or ""
         ext = _guess_ext(fname)
-        if ext not in MEDIA_EXTS or "_512kb.mp4" in fname.lower():
+        if ext not in allowed_exts or "_512kb.mp4" in fname.lower():
             continue
         sz = int(f["size"]) if str(f.get("size", "")).isdigit() else None
         picks.append(
@@ -1019,12 +1033,16 @@ def _fetch_archive_best_files(doc: dict[str, Any]) -> list[StreamEntry]:
     return picks[:2]
 
 
-def _search_wikimedia(query: str, limit: int = 8) -> list[StreamEntry]:
+def _search_wikimedia(query: str, limit: int = 8, scope: str = "all") -> list[StreamEntry]:
+    filetype_filter = {
+        "video": "filetype:video",
+        "audio": "filetype:audio",
+    }.get(scope, "filetype:video|audio")
     params = urllib.parse.urlencode(
         {
             "action": "query",
             "generator": "search",
-            "gsrsearch": f"{query} filetype:video|audio",
+            "gsrsearch": f"{query} {filetype_filter}",
             "gsrnamespace": 6,
             "gsrlimit": limit,
             "prop": "imageinfo",
@@ -1274,12 +1292,14 @@ def mine_or_search(
     sort_mode: str = "score",
     auto_probe_top: int = 4,
     config: dict[str, Any] | None = None,
+    scope: str = "all",
 ) -> dict[str, Any]:
     t0 = time.perf_counter()
     cfg = config or {}
     q = (raw_query or "").strip()
+    scope_clean = (scope or "all").strip().lower() or "all"
     indexer_sig = bool(cfg.get("searxng_url") or cfg.get("brave_api_key") or (cfg.get("google_cse_key") and cfg.get("google_cse_cx")) or cfg.get("saved_sources"))
-    cache_key = f"{q}|{host_filter}|{sort_mode}|{indexer_sig}"
+    cache_key = f"{q}|{host_filter}|{sort_mode}|{scope_clean}|{indexer_sig}"
     cached = REGISTRY.get_search(cache_key)
     if cached:
         return {**cached, "cached": True, "latency_ms": int((time.perf_counter() - t0) * 1000)}
@@ -1300,10 +1320,10 @@ def mine_or_search(
         provider_futures: dict[Any, str] = {}
         with ThreadPoolExecutor(max_workers=6) as ex:
             if host_filter in ("all", "archive"):
-                provider_futures[ex.submit(_search_archive, q, 6)] = "archive"
-            if host_filter in ("all", "wikimedia"):
-                provider_futures[ex.submit(_search_wikimedia, q, 8)] = "wikimedia"
-            if host_filter in ("all", "openverse"):
+                provider_futures[ex.submit(_search_archive, q, 6, scope_clean)] = "archive"
+            if host_filter in ("all", "wikimedia") and scope_clean in ("all", "video", "audio"):
+                provider_futures[ex.submit(_search_wikimedia, q, 8, scope_clean)] = "wikimedia"
+            if host_filter in ("all", "openverse") and scope_clean in ("all", "audio"):
                 provider_futures[ex.submit(_search_openverse, q, 10)] = "openverse"
             if host_filter in ("all", "pixeldrain", "gdrive", "mediafire", "onedrive", "gofile"):
                 provider_futures[ex.submit(_search_github_lists, q, host_filter)] = "github_lists"
@@ -1323,6 +1343,15 @@ def mine_or_search(
 
     if host_filter != "all":
         entries = [e for e in entries if e.host == host_filter]
+
+    if scope_clean == "video":
+        entries = [e for e in entries if e.media_type == "video" or e.status != "ready"]
+    elif scope_clean == "audio":
+        entries = [e for e in entries if e.media_type == "audio" or e.status != "ready"]
+    elif scope_clean == "books":
+        entries = [e for e in entries if e.ext in DOC_EXTS or (e.media_type == "other" and e.ext not in SOFT_EXTS)]
+    elif scope_clean == "software":
+        entries = [e for e in entries if e.ext in SOFT_EXTS or e.media_type == "other"]
 
     seen: set[str] = set()
     registered: list[StreamEntry] = []

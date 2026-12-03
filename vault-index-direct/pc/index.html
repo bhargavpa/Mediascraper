@@ -426,6 +426,7 @@
           </div>
         </div>
 
+        <div class="strip" id="scopeFilterStrip"></div>
         <div class="strip" id="hostFilterStrip"></div>
         <div class="strip" id="recentStrip" hidden></div>
       </div>
@@ -439,7 +440,10 @@
 
   <main class="wrap" id="mainContent">
     <div class="results-toolbar" id="resultsToolbar" hidden>
-      <span id="telemetryText"></span>
+      <div style="display:flex;flex-direction:column;gap:8px;min-width:0;flex:1;">
+        <span id="telemetryText"></span>
+        <div class="strip" id="formatFilterStrip"></div>
+      </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
         <button type="button" class="btn-secondary btn-sm" id="probeVisibleBtn">Probe MediaInfo (Top 6)</button>
         <button type="button" class="btn-secondary btn-sm" id="addAllBucketBtn">+ Add Ready to Bucket</button>
@@ -467,6 +471,26 @@
 
   <script>
     (() => {
+      const SCOPES = [
+        { id: "all", label: "All Media" },
+        { id: "video", label: "Movies & Video" },
+        { id: "audio", label: "Audio & Lossless" },
+        { id: "books", label: "Books & Texts" },
+        { id: "software", label: "Software & ISOs" },
+      ];
+
+      const FORMAT_FILTERS = [
+        { id: "all", label: "All Formats" },
+        { id: "video", label: "Video Only" },
+        { id: "audio", label: "Audio Only" },
+        { id: "hd4k", label: "4K / HD" },
+        { id: "surround", label: "Atmos / DTS / DD+" },
+        { id: "lossless", label: "FLAC / Hi-Res" },
+        { id: "mkv", label: "MKV" },
+        { id: "mp4", label: "MP4" },
+        { id: "ready", label: "Ready Only" },
+      ];
+
       const HOSTS = [
         { id: "all", label: "All Hosts" },
         { id: "archive", label: "Archive.org" },
@@ -491,6 +515,8 @@
         lanIp: "127.0.0.1",
         lanEnabled: false,
         port: 8780,
+        scope: "all",
+        formatFilter: "all",
         host: "all",
         sort: "score",
         query: "",
@@ -542,9 +568,26 @@
         }
       }
 
+      function renderScopeChips() {
+        const strip = el("scopeFilterStrip");
+        strip.innerHTML = `<span style="font-size:0.78rem;color:var(--text-secondary);">Scope:</span>` + SCOPES.map((s) => `
+          <button type="button" class="chip ${state.scope === s.id ? "is-patina" : ""}" data-scope="${s.id}">
+            ${esc(s.label)}
+          </button>
+        `).join("");
+        strip.querySelectorAll("[data-scope]").forEach((btn) => {
+          btn.onclick = () => {
+            state.scope = btn.dataset.scope;
+            state.formatFilter = "all";
+            renderScopeChips();
+            if (state.query.trim()) runSearch(state.query);
+          };
+        });
+      }
+
       function renderHostChips() {
         const strip = el("hostFilterStrip");
-        strip.innerHTML = HOSTS.map((h) => `
+        strip.innerHTML = `<span style="font-size:0.78rem;color:var(--text-secondary);">Host:</span>` + HOSTS.map((h) => `
           <button type="button" class="chip ${state.host === h.id ? "is-active" : ""}" data-host="${h.id}">
             ${esc(h.label)}
           </button>
@@ -636,11 +679,11 @@
               const r = await fetch(`${state.apiBase}/api/mine`, {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ input: q, host: state.host, sort: state.sort }),
+                body: JSON.stringify({ input: q, host: state.host, scope: state.scope, sort: state.sort }),
               });
               data = await r.json();
             } else {
-              const u = `${state.apiBase}/api/search?q=${encodeURIComponent(q)}&host=${encodeURIComponent(state.host)}&sort=${encodeURIComponent(state.sort)}`;
+              const u = `${state.apiBase}/api/search?q=${encodeURIComponent(q)}&host=${encodeURIComponent(state.host)}&scope=${encodeURIComponent(state.scope)}&sort=${encodeURIComponent(state.sort)}`;
               const r = await fetch(u);
               data = await r.json();
             }
@@ -768,9 +811,46 @@
           .filter(([, n]) => n > 0)
           .map(([k, n]) => `${k}: ${n}`)
           .join(" · ");
-        el("telemetryText").textContent = `${tm.count} items (${tm.mode === "mine" ? "link-mined" : "indexed"}) · ${tm.latency_ms}ms${tm.cached ? " · cached" : ""}${pBreakdown ? ` · [${pBreakdown}]` : ""}`;
 
-        container.innerHTML = `<div class="results-list">${state.results.map((item, idx) => renderCardHtml(item, idx)).join("")}</div>`;
+        function matchesFormat(item, fid) {
+          if (fid === "all") return true;
+          const b = (item.badges || []).join(" ").toLowerCase();
+          const f = `${item.title} ${item.filename} ${item.ext}`.toLowerCase();
+          const mi = item.mediainfo;
+          const miText = mi ? `${(mi.summary_chips || []).join(" ")} ${mi.container || ""}`.toLowerCase() : "";
+          const hay = `${b} ${f} ${miText}`;
+          if (fid === "video") return item.media_type === "video";
+          if (fid === "audio") return item.media_type === "audio";
+          if (fid === "hd4k") return /(2160p|4k uhd|4k|1080p|720p|hevc|remux)/.test(hay) || (mi?.video?.[0]?.height >= 720);
+          if (fid === "surround") return /(truehd|atmos|dts|dd\+|e-ac-3|ac-3|eac3|5\.1|7\.1|6 ch|8 ch)/.test(hay);
+          if (fid === "lossless") return item.ext === ".flac" || item.ext === ".alac" || item.ext === ".wav" || /(flac|hi-res|24bit|truehd)/.test(hay);
+          if (fid === "mkv") return item.ext === ".mkv" || miText.includes("matroska");
+          if (fid === "mp4") return item.ext === ".mp4" || item.ext === ".m4v" || miText.includes("mpeg-4");
+          if (fid === "ready") return item.status === "ready";
+          return true;
+        }
+
+        const filteredEntries = state.results
+          .map((item, origIdx) => ({ item, origIdx }))
+          .filter(({ item }) => matchesFormat(item, state.formatFilter));
+
+        el("telemetryText").textContent = `${filteredEntries.length} of ${tm.count} items (${tm.mode === "mine" ? "link-mined" : "indexed"}) · ${tm.latency_ms}ms${tm.cached ? " · cached" : ""}${pBreakdown ? ` · [${pBreakdown}]` : ""}`;
+
+        const fStrip = el("formatFilterStrip");
+        fStrip.innerHTML = FORMAT_FILTERS.map((f) => {
+          const cnt = state.results.filter((it) => matchesFormat(it, f.id)).length;
+          return `<button type="button" class="chip ${state.formatFilter === f.id ? "is-active" : ""}" data-fmt="${f.id}">${esc(f.label)} <span class="tabular" style="opacity:0.75;">(${cnt})</span></button>`;
+        }).join("");
+        fStrip.querySelectorAll("[data-fmt]").forEach((btn) => {
+          btn.onclick = () => {
+            state.formatFilter = btn.dataset.fmt;
+            renderResults();
+          };
+        });
+
+        container.innerHTML = filteredEntries.length
+          ? `<div class="results-list">${filteredEntries.map(({ item, origIdx }, dispIdx) => renderCardHtml(item, origIdx, dispIdx + 1)).join("")}</div>`
+          : `<div class="empty-state"><h2>No items match the "${esc(FORMAT_FILTERS.find((x) => x.id === state.formatFilter)?.label || state.formatFilter)}" filter</h2><p>Click <strong>All Formats</strong> above to see all ${state.results.length} results.</p></div>`;
 
         container.querySelectorAll("[data-action]").forEach((btn) => {
           btn.onclick = () => {
@@ -786,7 +866,7 @@
         });
       }
 
-      function renderCardHtml(item, idx) {
+      function renderCardHtml(item, idx, displayRank = idx + 1) {
         const mi = item.mediainfo;
         const miChips = mi?.summary_chips?.length
           ? mi.summary_chips.map((c) => `<span class="badge mi">${esc(c)}</span>`).join("")
@@ -804,7 +884,7 @@
           <article class="result-card">
             <div style="min-width:0;">
               <div class="card-head">
-                <span class="rank-tag">#${idx + 1}</span>
+                <span class="rank-tag">#${displayRank}</span>
                 <span class="host-tag ${hostClass}">${esc(item.host)}</span>
                 <span class="badge" style="color:${ready ? "var(--status-success-text)" : "var(--status-warn-text)"}">
                   ${ready ? "Ready" : esc(item.status)}
@@ -1128,6 +1208,7 @@
 
       // Boot
       el("bucketCount").textContent = String(state.bucket.length);
+      renderScopeChips();
       renderHostChips();
       renderRecent();
       renderEmpty();

@@ -165,12 +165,13 @@ class VaultDirectHandler(http.server.SimpleHTTPRequestHandler):
         if path_only == "/api/search":
             q = (qs.get("q", [""])[0]).strip()
             host = (qs.get("host", ["all"])[0]).strip().lower() or "all"
+            scope = (qs.get("scope", ["all"])[0]).strip().lower() or "all"
             sort = (qs.get("sort", ["score"])[0]).strip().lower() or "score"
             probe_top = int(qs.get("probe", ["0"])[0]) if qs.get("probe", ["0"])[0].isdigit() else 0
             if not q:
                 self._send_json(200, {"ok": True, "mode": "idle", "count": 0, "latency_ms": 0, "results": []})
                 return
-            payload = mine_or_search(q, host_filter=host, sort_mode=sort, auto_probe_top=min(probe_top, 6), config=load_config())
+            payload = mine_or_search(q, host_filter=host, sort_mode=sort, auto_probe_top=min(probe_top, 6), config=load_config(), scope=scope)
             self._send_json(200, payload)
             return
 
@@ -235,11 +236,12 @@ class VaultDirectHandler(http.server.SimpleHTTPRequestHandler):
         if path_only == "/api/mine":
             raw_input = str(data.get("input", "")).strip()
             host = str(data.get("host", "all")).strip().lower() or "all"
+            scope = str(data.get("scope", "all")).strip().lower() or "all"
             sort = str(data.get("sort", "score")).strip().lower() or "score"
             if not raw_input:
                 self._send_json(400, {"ok": False, "error": "Input query or URLs is empty"})
                 return
-            payload = mine_or_search(raw_input, host_filter=host, sort_mode=sort, auto_probe_top=4, config=load_config())
+            payload = mine_or_search(raw_input, host_filter=host, sort_mode=sort, auto_probe_top=4, config=load_config(), scope=scope)
             self._send_json(200, payload)
             return
 
