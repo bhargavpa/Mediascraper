@@ -12,8 +12,8 @@ android {
     applicationId = "com.vaultindex.tv"
     minSdk = 21
     targetSdk = 35
-    versionCode = 4
-    versionName = "2.2.0"
+    versionCode = 5
+    versionName = "2.2.1"
     multiDexEnabled = true
     ndk {
       abiFilters += listOf("armeabi-v7a", "arm64-v8a")

@@ -68,8 +68,8 @@ object ArchiveRepository {
           cache(Cache(dir, 24L * 1024L * 1024L))
         }
       }
-      .connectTimeout(10, TimeUnit.SECONDS)
-      .readTimeout(20, TimeUnit.SECONDS)
+      .connectTimeout(30, TimeUnit.SECONDS)
+      .readTimeout(45, TimeUnit.SECONDS)
       .retryOnConnectionFailure(true)
       .followRedirects(true)
       .followSslRedirects(true)
@@ -299,37 +299,48 @@ object ArchiveRepository {
       .header("User-Agent", "VaultIndexTV/1.0")
       .build()
 
-    val body = httpClient.newCall(req).execute().use { resp ->
-      if (!resp.isSuccessful) throw IOException("Archive.org HTTP ${resp.code}")
-      resp.body?.string() ?: throw IOException("Empty Archive.org response")
-    }
+    var lastException: IOException? = null
+    for (attempt in 1..3) {
+      try {
+        val body = httpClient.newCall(req).execute().use { resp ->
+          if (!resp.isSuccessful) throw IOException("Archive.org HTTP ${resp.code}")
+          resp.body?.string() ?: throw IOException("Empty Archive.org response")
+        }
 
-    val root = json.parseToJsonElement(body).jsonObject
-    val responseObj = root["response"]?.jsonObject ?: return 0L to emptyList()
-    val numFound = responseObj["numFound"]?.jsonPrimitive?.longOrNull ?: 0L
-    val docsArr = responseObj["docs"]?.jsonArray ?: JsonArray(emptyList())
+        val root = json.parseToJsonElement(body).jsonObject
+        val responseObj = root["response"]?.jsonObject ?: return 0L to emptyList()
+        val numFound = responseObj["numFound"]?.jsonPrimitive?.longOrNull ?: 0L
+        val docsArr = responseObj["docs"]?.jsonArray ?: JsonArray(emptyList())
 
-    val items = docsArr.mapNotNull { el ->
-      val obj = el.jsonObject
-      val id = obj.str("identifier").takeIf { it.isNotBlank() } ?: return@mapNotNull null
-      val formats = obj.strList("format")
-      ArchiveItem(
-        identifier = id,
-        title = obj.str("title").ifBlank { id },
-        mediatype = obj.str("mediatype").ifBlank { "other" },
-        creator = obj.str("creator"),
-        description = stripHtml(obj.str("description")),
-        year = obj.str("year").take(4).toIntOrNull() ?: 0,
-        downloads = obj["downloads"]?.jsonPrimitive?.longOrNull ?: 0L,
-        itemSize = obj["item_size"]?.jsonPrimitive?.longOrNull ?: 0L,
-        avgRating = obj["avg_rating"]?.jsonPrimitive?.doubleOrNull ?: 0.0,
-        numReviews = obj["num_reviews"]?.jsonPrimitive?.longOrNull?.toInt() ?: 0,
-        formats = formats,
-        contentFormats = formats.filter { !metadataFormats.contains(it) },
-        collections = obj.strList("collection"),
-      )
+        val items = docsArr.mapNotNull { el ->
+          val obj = el.jsonObject
+          val id = obj.str("identifier").takeIf { it.isNotBlank() } ?: return@mapNotNull null
+          val formats = obj.strList("format")
+          ArchiveItem(
+            identifier = id,
+            title = obj.str("title").ifBlank { id },
+            mediatype = obj.str("mediatype").ifBlank { "other" },
+            creator = obj.str("creator"),
+            description = stripHtml(obj.str("description")),
+            year = obj.str("year").take(4).toIntOrNull() ?: 0,
+            downloads = obj["downloads"]?.jsonPrimitive?.longOrNull ?: 0L,
+            itemSize = obj["item_size"]?.jsonPrimitive?.longOrNull ?: 0L,
+            avgRating = obj["avg_rating"]?.jsonPrimitive?.doubleOrNull ?: 0.0,
+            numReviews = obj["num_reviews"]?.jsonPrimitive?.longOrNull?.toInt() ?: 0,
+            formats = formats,
+            contentFormats = formats.filter { !metadataFormats.contains(it) },
+            collections = obj.strList("collection"),
+          )
+        }
+        return numFound to items
+      } catch (e: IOException) {
+        lastException = e
+        if (attempt < 3) {
+          Thread.sleep(attempt * 1500L) // 1.5s, 3s backoff
+        }
+      }
     }
-    return numFound to items
+    throw lastException ?: IOException("Archive.org search failed after retries")
   }
 
   private fun fetchSingleItemSummary(id: String, files: List<ArchiveFile>): ArchiveItem {
