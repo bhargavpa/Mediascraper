@@ -145,3 +145,53 @@ struct SearchResponse {
     let items: [ArchiveItem]
     let latencyMs: Int
 }
+
+struct MediaInfoSnapshot: Identifiable, Hashable {
+    let id = UUID()
+    var title: String
+    var subtitle: String = ""
+    var kind: String
+    var format: String = ""
+    var resolution: String = ""
+    var duration: String = ""
+    var sizeBytes: Int = 0
+    var bitrate: String = ""
+    var source: String = ""
+    var identifier: String = ""
+    var streamURL: String = ""
+    var archiveURL: String = ""
+    var year: Int = 0
+    var downloads: Int = 0
+    var rating: Double = 0
+    var numReviews: Int = 0
+    var formats: [String] = []
+    var collections: [String] = []
+    var description: String = ""
+    var subtitleURLs: [String] = []
+}
+
+enum DownloadStatus: Equatable {
+    case preparing
+    case downloading
+    case completed
+    case failed(String)
+    case cancelled
+}
+
+struct DownloadTaskItem: Identifiable {
+    let id = UUID()
+    var title: String
+    var fileName: String
+    var sourceURL: URL
+    var destinationURL: URL?
+    var totalBytes: Int64 = 0
+    var downloadedBytes: Int64 = 0
+    var speedBytesPerSec: Double = 0
+    var threadCount: Int = 8
+    var status: DownloadStatus = .preparing
+
+    var progress: Double {
+        guard totalBytes > 0 else { return 0 }
+        return min(1.0, Double(downloadedBytes) / Double(totalBytes))
+    }
+}

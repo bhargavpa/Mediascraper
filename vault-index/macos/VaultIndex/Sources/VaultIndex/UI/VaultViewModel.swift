@@ -1,12 +1,14 @@
 import SwiftUI
+import AVFoundation
 
 enum NavSection: String, CaseIterable, Identifiable {
-    case search, collections, favorites, settings
+    case search, collections, downloads, favorites, settings
     var id: String { rawValue }
     var label: String {
         switch self {
         case .search: return "Search & Rank"
         case .collections: return "Collections"
+        case .downloads: return "Downloads"
         case .favorites: return "Favorites"
         case .settings: return "Settings"
         }
@@ -15,6 +17,7 @@ enum NavSection: String, CaseIterable, Identifiable {
         switch self {
         case .search: return "magnifyingglass"
         case .collections: return "square.stack.3d.up"
+        case .downloads: return "arrow.down.circle"
         case .favorites: return "heart"
         case .settings: return "gearshape"
         }
@@ -46,8 +49,19 @@ final class VaultViewModel: ObservableObject {
 
     @Published var state: PersistedState
     @Published var statusBanner: String?
+    @Published var nowPlayingPlayer: AVPlayer?
     @Published var nowPlayingURL: URL?
+    @Published var nowPlayingPlayableURL: URL?
+    @Published var nowPlayingBoosted: Bool = false
     @Published var nowPlayingTitle: String = ""
+    @Published var nowPlayingUseVLC: Bool = true
+    @Published var nowPlayingMediaInfo: MediaInfoSnapshot?
+    @Published var inspectedMediaInfo: MediaInfoSnapshot?
+
+    @Published var downloads: [DownloadTaskItem] = []
+    var downloadTasks: [UUID: Task<Void, Never>] = [:]
+    let streamProxy = FastStreamProxy()
+    var playbackSetupTask: Task<Void, Never>?
 
     // View mode + theme (mirror persisted settings, published for instant UI updates)
     @Published var viewMode: ViewMode = .grid
@@ -74,6 +88,10 @@ final class VaultViewModel: ObservableObject {
 
     func isFavorite(_ item: ArchiveItem) -> Bool {
         state.favorites.contains(where: { $0.identifier == item.identifier })
+    }
+
+    var activeDownloadCount: Int {
+        downloads.filter { $0.status == .preparing || $0.status == .downloading }.count
     }
 
     // MARK: - Search
@@ -113,6 +131,16 @@ final class VaultViewModel: ObservableObject {
         viewMode = mode
         state.settings.viewMode = mode
         persist(nil)
+    }
+
+    func setPreferredPlayer(_ engine: PlayerEngine) {
+        state.settings.preferredPlayer = engine
+        persist("Default player: \(engine.label)")
+    }
+
+    func setStreamBooster(_ enabled: Bool) {
+        state.settings.enableStreamBooster = enabled
+        persist(enabled ? "Stream booster enabled (6× parallel chunks)" : "Stream booster disabled")
     }
 
     func toggleTheme() {

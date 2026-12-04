@@ -90,11 +90,16 @@ extension ArchiveRepository {
         }
     }
 
-    nonisolated static func pickBestPlayableFile(_ files: [ArchiveFile]) -> ArchiveFile? {
+    nonisolated static func pickBestPlayableFile(_ files: [ArchiveFile], preferAVKitCompatible: Bool = false) -> ArchiveFile? {
         let playable = files.filter { ($0.category == .video || $0.category == .audio) && !$0.name.lowercased().hasSuffix(".gif") }
         guard !playable.isEmpty else { return nil }
-        let originals = playable.filter { $0.source == "original" }
-        let pool = originals.isEmpty ? playable : originals
+        let avkitExts = [".mp4", ".m4v", ".mov", ".m3u8", ".mp3", ".m4a", ".aac", ".wav", ".flac"]
+        let avkitPool = preferAVKitCompatible
+            ? playable.filter { f in let l = f.name.lowercased(); return avkitExts.contains { l.hasSuffix($0) } }
+            : []
+        let candidates = avkitPool.isEmpty ? playable : avkitPool
+        let originals = candidates.filter { $0.source == "original" }
+        let pool = originals.isEmpty ? candidates : originals
         return pool.max { a, b in
             let aPix = a.width * a.height
             let bPix = b.width * b.height

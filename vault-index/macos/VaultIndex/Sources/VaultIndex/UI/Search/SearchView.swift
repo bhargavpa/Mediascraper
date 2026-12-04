@@ -91,6 +91,7 @@ struct SearchView: View {
                         .frame(width: 30, height: 26)
                         .background(vm.viewMode == mode ? AnyShapeStyle(Theme.accentGradient) : AnyShapeStyle(Color.clear),
                                     in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                        .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                 }
                 .buttonStyle(.plain)
                 .help(mode.label)
@@ -173,7 +174,6 @@ struct SearchView: View {
                 LazyVStack(spacing: 8) {
                     ForEach(vm.results) { item in
                         ResultListRow(item: item, detailed: false).environmentObject(vm)
-                            .onTapGesture { vm.openDetail(item) }
                     }
                 }
                 .padding(.horizontal, 24).padding(.bottom, 28)
@@ -181,12 +181,12 @@ struct SearchView: View {
                 LazyVStack(spacing: 10) {
                     ForEach(vm.results) { item in
                         ResultListRow(item: item, detailed: true).environmentObject(vm)
-                            .onTapGesture { vm.openDetail(item) }
                     }
                 }
                 .padding(.horizontal, 24).padding(.bottom, 28)
             }
         }
+        .id(vm.viewMode)
     }
 
     private var loadingState: some View {

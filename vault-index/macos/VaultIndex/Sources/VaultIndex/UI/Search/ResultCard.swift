@@ -10,22 +10,24 @@ struct ResultCard: View {
         VStack(alignment: .leading, spacing: 0) {
             // Poster
             ZStack(alignment: .topTrailing) {
-                AsyncImage(url: item.thumbnailURL) { phase in
-                    switch phase {
-                    case .success(let img):
-                        img.resizable().aspectRatio(contentMode: .fill)
-                    default:
-                        ZStack {
-                            Theme.accentSoft
-                            Image(systemName: scopeIcon)
-                                .font(.system(size: large ? 44 : 32, weight: .light))
-                                .foregroundStyle(Theme.accent.opacity(0.6))
+                Color.clear
+                    .frame(height: large ? 200 : 150)
+                    .overlay {
+                        AsyncImage(url: item.thumbnailURL) { phase in
+                            switch phase {
+                            case .success(let img):
+                                img.resizable().aspectRatio(contentMode: .fill)
+                            default:
+                                ZStack {
+                                    Theme.accentSoft
+                                    Image(systemName: scopeIcon)
+                                        .font(.system(size: large ? 44 : 32, weight: .light))
+                                        .foregroundStyle(Theme.accent.opacity(0.6))
+                                }
+                            }
                         }
                     }
-                }
-                .frame(height: large ? 200 : 150)
-                .frame(maxWidth: .infinity)
-                .clipped()
+                    .clipped()
 
                 // Favorite toggle
                 Button {
@@ -85,6 +87,7 @@ struct ResultCard: View {
         .shadow(color: hovering ? Theme.accent.opacity(0.25) : .clear, radius: 16, y: 6)
         .animation(.spring(response: 0.3, dampingFraction: 0.75), value: hovering)
         .onHover { hovering = $0 }
+        .contextMenu { ArchiveItemContextMenu(item: item) }
     }
 
     private var scopeIcon: String {
@@ -107,34 +110,39 @@ struct ResultListRow: View {
 
     var body: some View {
         HStack(spacing: 14) {
-            AsyncImage(url: item.thumbnailURL) { phase in
-                if case .success(let img) = phase {
-                    img.resizable().aspectRatio(contentMode: .fill)
-                } else {
-                    ZStack { Theme.accentSoft; Image(systemName: scopeIcon).foregroundStyle(Theme.accent.opacity(0.6)) }
-                }
-            }
-            .frame(width: detailed ? 80 : 54, height: detailed ? 80 : 54)
-            .clipShape(RoundedRectangle(cornerRadius: detailed ? 12 : 9, style: .continuous))
+            Button { vm.openDetail(item) } label: {
+                HStack(spacing: 14) {
+                    AsyncImage(url: item.thumbnailURL) { phase in
+                        if case .success(let img) = phase {
+                            img.resizable().aspectRatio(contentMode: .fill)
+                        } else {
+                            ZStack { Theme.accentSoft; Image(systemName: scopeIcon).foregroundStyle(Theme.accent.opacity(0.6)) }
+                        }
+                    }
+                    .frame(width: detailed ? 80 : 54, height: detailed ? 80 : 54)
+                    .clipShape(RoundedRectangle(cornerRadius: detailed ? 12 : 9, style: .continuous))
 
-            VStack(alignment: .leading, spacing: detailed ? 5 : 3) {
-                Text(item.title)
-                    .font(.system(size: detailed ? 15 : 13.5, weight: .semibold))
-                    .foregroundStyle(Theme.textPrimary).lineLimit(detailed ? 2 : 1)
-                if detailed && !item.creator.isEmpty {
-                    Text(item.creator).font(.system(size: 12)).foregroundStyle(Theme.textSecondary).lineLimit(1)
+                    VStack(alignment: .leading, spacing: detailed ? 5 : 3) {
+                        Text(item.title)
+                            .font(.system(size: detailed ? 15 : 13.5, weight: .semibold))
+                            .foregroundStyle(Theme.textPrimary).lineLimit(detailed ? 2 : 1)
+                        if detailed && !item.creator.isEmpty {
+                            Text(item.creator).font(.system(size: 12)).foregroundStyle(Theme.textSecondary).lineLimit(1)
+                        }
+                        HStack(spacing: 10) {
+                            if item.year > 0 { metaChip("\(item.year)", "calendar") }
+                            metaChip(formatCount(item.downloads), "arrow.down.circle")
+                            if item.avgRating > 0 { metaChip(String(format: "%.1f", item.avgRating), "star.fill") }
+                            if item.itemSize > 0 { metaChip(formatBytes(item.itemSize), "externaldrive") }
+                            if detailed, let fmt = item.formats.first { metaChip(fmt, "doc.badge.gearshape") }
+                        }
+                        .foregroundStyle(Theme.textTertiary).lineLimit(1)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
-                HStack(spacing: 10) {
-                    if item.year > 0 { metaChip("\(item.year)", "calendar") }
-                    metaChip(formatCount(item.downloads), "arrow.down.circle")
-                    if item.avgRating > 0 { metaChip(String(format: "%.1f", item.avgRating), "star.fill") }
-                    if item.itemSize > 0 { metaChip(formatBytes(item.itemSize), "externaldrive") }
-                    if detailed, let fmt = item.formats.first { metaChip(fmt, "doc.badge.gearshape") }
-                }
-                .foregroundStyle(Theme.textTertiary).lineLimit(1)
+                .contentShape(Rectangle())
             }
-
-            Spacer()
+            .buttonStyle(.plain)
 
             if item.score.total > 0 {
                 HStack(spacing: 3) {
@@ -153,10 +161,22 @@ struct ResultListRow: View {
                 Image(systemName: vm.isFavorite(item) ? "heart.fill" : "heart")
                     .font(.system(size: 16)).foregroundStyle(vm.isFavorite(item) ? Theme.accent : Theme.textSecondary)
             }.buttonStyle(.plain)
+
+            Menu {
+                ArchiveItemContextMenu(item: item)
+            } label: {
+                Image(systemName: "ellipsis.circle")
+                    .font(.system(size: 16))
+                    .foregroundStyle(Theme.textSecondary)
+            }
+            .menuStyle(.borderlessButton)
+            .fixedSize()
+            .help("More options")
         }
         .padding(.horizontal, 14).padding(.vertical, detailed ? 12 : 9)
         .glassPanel(cornerRadius: 14, strong: hovering)
         .onHover { hovering = $0 }
+        .contextMenu { ArchiveItemContextMenu(item: item) }
     }
 
     private func metaChip(_ text: String, _ symbol: String) -> some View {
@@ -202,6 +222,65 @@ struct FlowRow: Layout {
             sub.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(size))
             x += size.width + spacing
             rowHeight = max(rowHeight, size.height)
+        }
+    }
+}
+
+struct ArchiveItemContextMenu: View {
+    @EnvironmentObject var vm: VaultViewModel
+    let item: ArchiveItem
+
+    var body: some View {
+        Button { vm.openDetail(item) } label: {
+            Label("Open Details & Files", systemImage: "doc.text.magnifyingglass")
+        }
+        Button { vm.playBest(item, using: .builtInVLC) } label: {
+            Label("Play Best in Built-in VLC", systemImage: "cone.fill")
+        }
+        Button { vm.playBest(item, using: .builtInAVKit) } label: {
+            Label("Play Best in Built-in AVKit", systemImage: "play.fill")
+        }
+
+        Menu {
+            ForEach(PlayerEngine.externalPlayers) { engine in
+                Button {
+                    vm.playBest(item, using: engine)
+                } label: {
+                    Label(
+                        engine.isInstalled ? engine.label : "\(engine.label) (Copy URL)",
+                        systemImage: engine.symbol
+                    )
+                }
+            }
+        } label: {
+            Label("Play Best in External Player", systemImage: "arrow.up.forward.app")
+        }
+
+        Divider()
+
+        Button { vm.downloadBest(item) } label: {
+            Label("Download Best File (8-Thread Fast)", systemImage: "arrow.down.circle")
+        }
+        Button { vm.copyBestStreamURL(item) } label: {
+            Label("Copy Best Stream Link", systemImage: "link")
+        }
+        Button {
+            vm.copyToClipboard("https://archive.org/details/\(item.identifier)", label: "Archive.org link")
+        } label: {
+            Label("Copy Archive.org Page Link", systemImage: "doc.on.doc")
+        }
+        Button { vm.inspectItem(item) } label: {
+            Label("Media Info…", systemImage: "info.circle")
+        }
+
+        Divider()
+
+        Button { vm.addBestToCollection(item) } label: {
+            Label("Add Best to Collection", systemImage: "plus.circle")
+        }
+        Button { vm.toggleFavorite(item) } label: {
+            Label(vm.isFavorite(item) ? "Remove from Favorites" : "Save to Favorites",
+                  systemImage: vm.isFavorite(item) ? "heart.slash" : "heart")
         }
     }
 }

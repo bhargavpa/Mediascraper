@@ -32,7 +32,11 @@ struct SidebarView: View {
             // Nav items
             VStack(spacing: 4) {
                 ForEach(NavSection.allCases) { section in
-                    NavButton(section: section, isActive: vm.nav == section) {
+                    NavButton(
+                        section: section,
+                        isActive: vm.nav == section,
+                        badge: section == .downloads ? vm.activeDownloadCount : 0
+                    ) {
                         withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) {
                             vm.nav = section
                             vm.selectedItem = nil
@@ -109,6 +113,7 @@ struct SidebarView: View {
 private struct NavButton: View {
     let section: NavSection
     let isActive: Bool
+    var badge: Int = 0
     let action: () -> Void
     @State private var hovering = false
 
@@ -123,6 +128,14 @@ private struct NavButton: View {
                     .font(.system(size: 13.5, weight: isActive ? .semibold : .medium))
                     .foregroundStyle(isActive ? Theme.textPrimary : Theme.textSecondary)
                 Spacer()
+                if badge > 0 {
+                    Text("\(badge)")
+                        .font(.system(size: 10.5, weight: .bold).monospacedDigit())
+                        .foregroundStyle(.white)
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 2)
+                        .background(Theme.accentGradient, in: Capsule())
+                }
             }
             .padding(.horizontal, 12).padding(.vertical, 10)
             .background(

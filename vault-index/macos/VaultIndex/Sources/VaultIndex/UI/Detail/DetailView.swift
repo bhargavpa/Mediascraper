@@ -1,12 +1,145 @@
 import SwiftUI
 
+private enum FileSortMode: String, CaseIterable, Identifiable {
+    case defaultOrder, bestQuality, sizeDesc, sizeAsc, resolutionDesc, nameAsc, nameDesc, formatAsc
+    var id: String { rawValue }
+    var label: String {
+        switch self {
+        case .defaultOrder: return "Default Order"
+        case .bestQuality: return "Best Quality"
+        case .sizeDesc: return "Largest Size"
+        case .sizeAsc: return "Smallest Size"
+        case .resolutionDesc: return "Highest Resolution"
+        case .nameAsc: return "Name (A–Z)"
+        case .nameDesc: return "Name (Z–A)"
+        case .formatAsc: return "Format (A–Z)"
+        }
+    }
+}
+
+private enum FileSourceFilter: String, CaseIterable, Identifiable {
+    case all, original, derivative
+    var id: String { rawValue }
+    var label: String {
+        switch self {
+        case .all: return "All Sources"
+        case .original: return "Original Only"
+        case .derivative: return "Derivatives Only"
+        }
+    }
+}
+
+private enum FileResolutionFilter: String, CaseIterable, Identifiable {
+    case all, uhd4k, fhd1080, hd720, sd
+    var id: String { rawValue }
+    var label: String {
+        switch self {
+        case .all: return "All Quality"
+        case .uhd4k: return "4K (2160p+)"
+        case .fhd1080: return "1080p+"
+        case .hd720: return "720p+"
+        case .sd: return "SD (<720p)"
+        }
+    }
+    func matches(_ file: ArchiveFile) -> Bool {
+        let h = max(file.height, file.width * 9 / 16)
+        switch self {
+        case .all: return true
+        case .uhd4k: return file.width >= 3800 || file.height >= 2000 || file.name.localizedCaseInsensitiveContains("2160") || file.name.localizedCaseInsensitiveContains("4k")
+        case .fhd1080: return h >= 1000 || file.width >= 1900 || file.name.localizedCaseInsensitiveContains("1080")
+        case .hd720: return h >= 680 || file.width >= 1200 || file.name.localizedCaseInsensitiveContains("720")
+        case .sd: return (file.width > 0 || file.height > 0) && h < 680 && file.width < 1200
+        }
+    }
+}
+
 struct DetailView: View {
     @EnvironmentObject var vm: VaultViewModel
     let item: ArchiveItem
 
-    private var filteredFiles: [ArchiveFile] {
+    @State private var fileQuery = ""
+    @State private var fileSort: FileSortMode = .defaultOrder
+    @State private var formatFilter: String? = nil
+    @State private var sourceFilter: FileSourceFilter = .all
+    @State private var resolutionFilter: FileResolutionFilter = .all
+
+    private var categoryScopedFiles: [ArchiveFile] {
         guard let cat = vm.fileCategoryFilter else { return vm.itemFiles }
         return vm.itemFiles.filter { $0.category == cat }
+    }
+
+    private var availableFormats: [String] {
+        Array(Set(categoryScopedFiles.map(\.format).filter { !$0.isEmpty })).sorted()
+    }
+
+    private var hasResolutionData: Bool {
+        categoryScopedFiles.contains { $0.width > 0 || $0.height > 0 }
+    }
+
+    private var hasActiveFilters: Bool {
+        !fileQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            || formatFilter != nil
+            || sourceFilter != .all
+            || resolutionFilter != .all
+            || fileSort != .defaultOrder
+    }
+
+    private var filteredFiles: [ArchiveFile] {
+        let q = fileQuery.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        let filtered = categoryScopedFiles.filter { file in
+            if let formatFilter, file.format != formatFilter { return false }
+            switch sourceFilter {
+            case .all: break
+            case .original: if file.source != "original" { return false }
+            case .derivative: if file.source == "original" { return false }
+            }
+            if resolutionFilter != .all && !resolutionFilter.matches(file) { return false }
+            if !q.isEmpty {
+                let haystack = "\(file.name) \(file.title) \(file.format) \(file.source)".lowercased()
+                let terms = q.split(separator: " ").map(String.init)
+                if !terms.allSatisfy({ haystack.contains($0) }) { return false }
+            }
+            return true
+        }
+
+        switch fileSort {
+        case .defaultOrder:
+            return filtered
+        case .bestQuality:
+            return filtered.sorted { a, b in
+                let aOrig = a.source == "original" ? 1 : 0
+                let bOrig = b.source == "original" ? 1 : 0
+                if aOrig != bOrig { return aOrig > bOrig }
+                let aPix = a.width * a.height
+                let bPix = b.width * b.height
+                if aPix != bPix { return aPix > bPix }
+                return a.sizeBytes > b.sizeBytes
+            }
+        case .sizeDesc:
+            return filtered.sorted { $0.sizeBytes > $1.sizeBytes }
+        case .sizeAsc:
+            return filtered.sorted { $0.sizeBytes < $1.sizeBytes }
+        case .resolutionDesc:
+            return filtered.sorted { ($0.width * $0.height, $0.sizeBytes) > ($1.width * $1.height, $1.sizeBytes) }
+        case .nameAsc:
+            return filtered.sorted { displayName($0).localizedStandardCompare(displayName($1)) == .orderedAscending }
+        case .nameDesc:
+            return filtered.sorted { displayName($0).localizedStandardCompare(displayName($1)) == .orderedDescending }
+        case .formatAsc:
+            return filtered.sorted { ($0.format, displayName($0)) < ($1.format, displayName($1)) }
+        }
+    }
+
+    private func displayName(_ file: ArchiveFile) -> String {
+        file.name.components(separatedBy: "/").last ?? file.name
+    }
+
+    private func resetFilters() {
+        fileQuery = ""
+        fileSort = .defaultOrder
+        formatFilter = nil
+        sourceFilter = .all
+        resolutionFilter = .all
     }
 
     private var categories: [FileCategory] {
@@ -21,8 +154,14 @@ struct DetailView: View {
                 Divider().overlay(Theme.hairline)
                 body(for: item)
             }
+            .sheet(item: $vm.inspectedMediaInfo) { info in
+                MediaInfoSheet(info: info) {
+                    vm.inspectedMediaInfo = nil
+                }
+                .environmentObject(vm)
+            }
         }
-        .frame(width: 720, height: 620)
+        .frame(width: 780, height: 660)
     }
 
     private var headerBar: some View {
@@ -63,6 +202,7 @@ struct DetailView: View {
             VStack(spacing: 0) {
                 actionBar
                 categoryFilter
+                filterAndSortBar
                 fileList
             }
         }
@@ -79,7 +219,9 @@ struct DetailView: View {
             } label: { Label("Add Best to Collection", systemImage: "plus") }
                 .buttonStyle(AccentButtonStyle(filled: false))
             Spacer()
-            Text("\(vm.itemFiles.count) files")
+            Text(filteredFiles.count == vm.itemFiles.count
+                 ? "\(vm.itemFiles.count) files"
+                 : "\(filteredFiles.count) of \(vm.itemFiles.count) files")
                 .font(.system(size: 11, weight: .medium)).foregroundStyle(Theme.textTertiary)
         }
         .padding(.horizontal, 20).padding(.vertical, 14)
@@ -92,6 +234,9 @@ struct DetailView: View {
                 ForEach(categories) { cat in
                     PillToggle(label: cat.label, symbol: cat.symbol, active: vm.fileCategoryFilter == cat) {
                         vm.fileCategoryFilter = cat
+                        if let formatFilter, !availableFormats.contains(formatFilter) {
+                            self.formatFilter = nil
+                        }
                     }
                 }
             }
@@ -100,14 +245,183 @@ struct DetailView: View {
         .padding(.bottom, 10)
     }
 
-    private var fileList: some View {
-        ScrollView {
-            LazyVStack(spacing: 8) {
-                ForEach(filteredFiles) { file in
-                    FileRow(file: file, item: item).environmentObject(vm)
+    private var filterAndSortBar: some View {
+        VStack(spacing: 8) {
+            HStack(spacing: 8) {
+                HStack(spacing: 8) {
+                    Image(systemName: "magnifyingglass")
+                        .font(.system(size: 11.5, weight: .semibold))
+                        .foregroundStyle(Theme.textTertiary)
+                    TextField("Filter files (e.g. Telugu, 1080p, HEVC, FLAC)…", text: $fileQuery)
+                        .textFieldStyle(.plain)
+                        .font(.system(size: 12.5))
+                        .foregroundStyle(Theme.textPrimary)
+                    if !fileQuery.isEmpty {
+                        Button { fileQuery = "" } label: {
+                            Image(systemName: "xmark.circle.fill")
+                                .font(.system(size: 12))
+                                .foregroundStyle(Theme.textTertiary)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding(.horizontal, 11)
+                .padding(.vertical, 7)
+                .glassPanel(cornerRadius: 10)
+
+                if hasResolutionData {
+                    Menu {
+                        ForEach(FileResolutionFilter.allCases) { q in
+                            Button {
+                                resolutionFilter = q
+                            } label: {
+                                HStack {
+                                    Text(q.label)
+                                    if resolutionFilter == q { Image(systemName: "checkmark") }
+                                }
+                            }
+                        }
+                    } label: {
+                        filterChipLabel(
+                            symbol: "sparkles.tv",
+                            text: resolutionFilter.label,
+                            active: resolutionFilter != .all
+                        )
+                    }
+                    .menuStyle(.borderlessButton)
+                    .fixedSize()
+                }
+
+                if availableFormats.count > 1 {
+                    Menu {
+                        Button {
+                            formatFilter = nil
+                        } label: {
+                            HStack {
+                                Text("All Formats")
+                                if formatFilter == nil { Image(systemName: "checkmark") }
+                            }
+                        }
+                        Divider()
+                        ForEach(availableFormats, id: \.self) { fmt in
+                            Button {
+                                formatFilter = fmt
+                            } label: {
+                                HStack {
+                                    Text(fmt)
+                                    if formatFilter == fmt { Image(systemName: "checkmark") }
+                                }
+                            }
+                        }
+                    } label: {
+                        filterChipLabel(
+                            symbol: "doc.badge.gearshape",
+                            text: formatFilter ?? "Format",
+                            active: formatFilter != nil
+                        )
+                    }
+                    .menuStyle(.borderlessButton)
+                    .fixedSize()
+                }
+
+                Menu {
+                    ForEach(FileSourceFilter.allCases) { src in
+                        Button {
+                            sourceFilter = src
+                        } label: {
+                            HStack {
+                                Text(src.label)
+                                if sourceFilter == src { Image(systemName: "checkmark") }
+                            }
+                        }
+                    }
+                } label: {
+                    filterChipLabel(
+                        symbol: "line.3.horizontal.decrease.circle",
+                        text: sourceFilter == .all ? "Source" : sourceFilter.label,
+                        active: sourceFilter != .all
+                    )
+                }
+                .menuStyle(.borderlessButton)
+                .fixedSize()
+
+                Menu {
+                    ForEach(FileSortMode.allCases) { mode in
+                        Button {
+                            fileSort = mode
+                        } label: {
+                            HStack {
+                                Text(mode.label)
+                                if fileSort == mode { Image(systemName: "checkmark") }
+                            }
+                        }
+                    }
+                } label: {
+                    filterChipLabel(
+                        symbol: "arrow.up.arrow.down",
+                        text: fileSort.label,
+                        active: fileSort != .defaultOrder
+                    )
+                }
+                .menuStyle(.borderlessButton)
+                .fixedSize()
+
+                if hasActiveFilters {
+                    Button {
+                        resetFilters()
+                    } label: {
+                        Image(systemName: "arrow.counterclockwise")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(Theme.accent)
+                            .padding(7)
+                            .glassPanel(cornerRadius: 9)
+                    }
+                    .buttonStyle(.plain)
+                    .help("Reset file filters & sort")
                 }
             }
-            .padding(.horizontal, 20).padding(.bottom, 20)
+            .padding(.horizontal, 20)
+        }
+        .padding(.bottom, 10)
+    }
+
+    private func filterChipLabel(symbol: String, text: String, active: Bool) -> some View {
+        HStack(spacing: 5) {
+            Image(systemName: symbol).font(.system(size: 10.5, weight: .semibold))
+            Text(text).font(.system(size: 11.5, weight: .semibold)).lineLimit(1)
+        }
+        .foregroundStyle(active ? Color.white : Theme.textSecondary)
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6.5)
+        .background(active ? AnyShapeStyle(Theme.accentGradient) : AnyShapeStyle(Color.clear), in: Capsule())
+        .glassPanel(cornerRadius: 999)
+    }
+
+    @ViewBuilder
+    private var fileList: some View {
+        if filteredFiles.isEmpty {
+            VStack(spacing: 10) {
+                Image(systemName: "line.3.horizontal.decrease.circle")
+                    .font(.system(size: 28, weight: .light))
+                    .foregroundStyle(Theme.textTertiary)
+                Text("No matching files")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(Theme.textPrimary)
+                if hasActiveFilters {
+                    Button("Reset Filters") { resetFilters() }
+                        .buttonStyle(AccentButtonStyle(filled: false))
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        } else {
+            ScrollView {
+                LazyVStack(spacing: 8) {
+                    ForEach(filteredFiles) { file in
+                        FileRow(file: file, item: item).environmentObject(vm)
+                    }
+                }
+                .padding(.horizontal, 20).padding(.bottom, 20)
+            }
         }
     }
 }
@@ -133,16 +447,101 @@ struct FileRow: View {
             }
             Spacer()
             if file.category == .video || file.category == .audio {
-                Button { vm.playFile(file, itemTitle: item.title) } label: {
+                Button { vm.playFile(file, itemTitle: item.title, item: item) } label: {
                     Image(systemName: "play.circle.fill").font(.system(size: 20)).foregroundStyle(Theme.accent)
                 }.buttonStyle(.plain)
                 Button { vm.addFileToCollection(file, item: item) } label: {
                     Image(systemName: "plus.circle").font(.system(size: 18)).foregroundStyle(Theme.textSecondary)
                 }.buttonStyle(.plain)
             }
+            Button { vm.downloadFile(file, itemTitle: item.title) } label: {
+                Image(systemName: "arrow.down.circle").font(.system(size: 18)).foregroundStyle(Theme.textSecondary)
+            }
+            .buttonStyle(.plain)
+            .help("Download file (8-thread fast)")
+            Menu {
+                fileContextMenu
+            } label: {
+                Image(systemName: "ellipsis.circle")
+                    .font(.system(size: 17))
+                    .foregroundStyle(Theme.textSecondary)
+            }
+            .menuStyle(.borderlessButton)
+            .fixedSize()
+            .help("More options")
         }
         .padding(.horizontal, 14).padding(.vertical, 10)
         .glassPanel(cornerRadius: 12, strong: hovering)
         .onHover { hovering = $0 }
+        .contextMenu { fileContextMenu }
+    }
+
+    @ViewBuilder
+    private var fileContextMenu: some View {
+        if file.category == .video || file.category == .audio {
+            Button {
+                vm.playFile(file, itemTitle: item.title, item: item, using: .builtInVLC)
+            } label: {
+                Label("Play in Built-in VLC", systemImage: "cone.fill")
+            }
+            Button {
+                vm.playFile(file, itemTitle: item.title, item: item, using: .builtInAVKit)
+            } label: {
+                Label("Play in Built-in AVKit", systemImage: "play.fill")
+            }
+
+            if let url = URL(string: file.downloadURL) {
+                let title = file.title.isEmpty ? "\(item.title) — \(file.name)" : "\(item.title) — \(file.title)"
+                Menu {
+                    ForEach(PlayerEngine.externalPlayers) { engine in
+                        Button {
+                            vm.openExternalPlayer(engine, url: url, title: title)
+                        } label: {
+                            Label(
+                                engine.isInstalled ? engine.label : "\(engine.label) (Copy URL)",
+                                systemImage: engine.symbol
+                            )
+                        }
+                    }
+                    Divider()
+                    Button {
+                        vm.openInBrowser(url)
+                    } label: {
+                        Label("Default Browser", systemImage: "safari")
+                    }
+                } label: {
+                    Label("Open in External Player", systemImage: "arrow.up.forward.app")
+                }
+            }
+
+            Divider()
+        }
+
+        Button {
+            vm.downloadFile(file, itemTitle: item.title)
+        } label: {
+            Label("Download File (8-Thread Fast)", systemImage: "arrow.down.circle")
+        }
+
+        Button {
+            vm.copyToClipboard(file.downloadURL, label: "direct link")
+        } label: {
+            Label("Copy Direct Stream Link", systemImage: "link")
+        }
+
+        Button {
+            vm.inspectFile(file, item: item)
+        } label: {
+            Label("Media Info…", systemImage: "info.circle")
+        }
+
+        if file.category == .video || file.category == .audio {
+            Divider()
+            Button {
+                vm.addFileToCollection(file, item: item)
+            } label: {
+                Label("Add to Collection", systemImage: "plus.circle")
+            }
+        }
     }
 }

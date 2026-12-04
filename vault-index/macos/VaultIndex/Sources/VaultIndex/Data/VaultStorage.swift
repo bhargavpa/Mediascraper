@@ -1,4 +1,5 @@
 import Foundation
+import AppKit
 
 enum AppTheme: String, Codable, CaseIterable {
     case dark, paper
@@ -27,11 +28,110 @@ enum ViewMode: String, Codable, CaseIterable, Identifiable {
     }
 }
 
+enum PlayerEngine: String, Codable, CaseIterable, Identifiable {
+    case builtIn, builtInVLC, builtInAVKit, iina, vlc, kodi, mpv, infuse, quicktime
+    var id: String { rawValue }
+
+    var isBuiltIn: Bool {
+        self == .builtIn || self == .builtInVLC || self == .builtInAVKit
+    }
+
+    var label: String {
+        switch self {
+        case .builtIn: return "Built-in (Auto: VLC + AVKit)"
+        case .builtInVLC: return "Built-in (VLC — All Formats)"
+        case .builtInAVKit: return "Built-in (AVKit — Apple)"
+        case .iina: return "IINA"
+        case .vlc: return "VLC (External App)"
+        case .kodi: return "Kodi"
+        case .mpv: return "mpv"
+        case .infuse: return "Infuse"
+        case .quicktime: return "QuickTime Player"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .builtIn: return "sparkles.tv"
+        case .builtInVLC: return "cone.fill"
+        case .builtInAVKit: return "play.rectangle.fill"
+        case .iina: return "play.tv"
+        case .vlc: return "cone"
+        case .kodi: return "tv"
+        case .mpv: return "terminal"
+        case .infuse: return "film.stack"
+        case .quicktime: return "play.circle"
+        }
+    }
+
+    var bundleIDs: [String] {
+        switch self {
+        case .builtIn, .builtInVLC, .builtInAVKit: return []
+        case .iina: return ["com.colliderli.iina"]
+        case .vlc: return ["org.videolan.vlc"]
+        case .kodi: return ["org.xbmc.kodi"]
+        case .mpv: return ["io.mpv"]
+        case .infuse: return ["com.firecore.infuse"]
+        case .quicktime: return ["com.apple.QuickTimePlayerX"]
+        }
+    }
+
+    var appPaths: [String] {
+        switch self {
+        case .builtIn, .builtInVLC, .builtInAVKit: return []
+        case .iina: return ["/Applications/IINA.app"]
+        case .vlc: return ["/Applications/VLC.app"]
+        case .kodi: return ["/Applications/Kodi.app"]
+        case .mpv: return ["/Applications/mpv.app"]
+        case .infuse: return ["/Applications/Infuse.app"]
+        case .quicktime: return ["/System/Applications/QuickTime Player.app", "/Applications/QuickTime Player.app"]
+        }
+    }
+
+    var cliPaths: [String] {
+        self == .mpv ? ["/opt/homebrew/bin/mpv", "/usr/local/bin/mpv"] : []
+    }
+
+    var installedAppURL: URL? {
+        for bid in bundleIDs {
+            if let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bid) { return url }
+        }
+        for path in appPaths where FileManager.default.fileExists(atPath: path) {
+            return URL(fileURLWithPath: path)
+        }
+        return nil
+    }
+
+    var installedCLIPath: String? {
+        cliPaths.first { FileManager.default.isExecutableFile(atPath: $0) }
+    }
+
+    var isInstalled: Bool {
+        isBuiltIn || installedAppURL != nil || installedCLIPath != nil
+    }
+
+    static var externalPlayers: [PlayerEngine] { [.iina, .vlc, .kodi, .mpv, .infuse, .quicktime] }
+}
+
 struct AppSettings: Codable {
     var preferredM3u8URL: String = ""
     var autoPlayBest: Bool = true
     var viewMode: ViewMode = .grid
     var theme: AppTheme = .dark
+    var preferredPlayer: PlayerEngine = .builtIn
+    var enableStreamBooster: Bool = true
+
+    init() {}
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        preferredM3u8URL = try c.decodeIfPresent(String.self, forKey: .preferredM3u8URL) ?? ""
+        autoPlayBest = try c.decodeIfPresent(Bool.self, forKey: .autoPlayBest) ?? true
+        viewMode = try c.decodeIfPresent(ViewMode.self, forKey: .viewMode) ?? .grid
+        theme = try c.decodeIfPresent(AppTheme.self, forKey: .theme) ?? .dark
+        preferredPlayer = try c.decodeIfPresent(PlayerEngine.self, forKey: .preferredPlayer) ?? .builtIn
+        enableStreamBooster = try c.decodeIfPresent(Bool.self, forKey: .enableStreamBooster) ?? true
+    }
 }
 
 struct PersistedState: Codable {

@@ -56,6 +56,43 @@ struct SettingsView: View {
                         }
                         .toggleStyle(.switch).tint(Theme.accent)
                         .onChange(of: vm.state.settings.autoPlayBest) { _ in vm.persist(nil) }
+
+                        Divider().overlay(Theme.hairline)
+
+                        HStack {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Default Player").font(.system(size: 13)).foregroundStyle(Theme.textPrimary)
+                                Text("Used when clicking Play (right-click any item to choose another)")
+                                    .font(.system(size: 11)).foregroundStyle(Theme.textTertiary)
+                            }
+                            Spacer()
+                            Picker("", selection: Binding(
+                                get: { vm.state.settings.preferredPlayer },
+                                set: { vm.setPreferredPlayer($0) }
+                            )) {
+                                ForEach(PlayerEngine.allCases) { engine in
+                                    Text(engine.isBuiltIn || engine.isInstalled ? engine.label : "\(engine.label) (Not Installed)")
+                                        .tag(engine)
+                                }
+                            }
+                            .labelsHidden()
+                            .frame(width: 230)
+                        }
+
+                        Divider().overlay(Theme.hairline)
+
+                        Toggle(isOn: Binding(
+                            get: { vm.state.settings.enableStreamBooster },
+                            set: { vm.setStreamBooster($0) }
+                        )) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("YouTube-style Stream Booster (6× Parallel Chunks)")
+                                    .font(.system(size: 13)).foregroundStyle(Theme.textPrimary)
+                                Text("Prefetches upcoming 1 MB chunks in parallel over multiple connections for faster Archive.org playback")
+                                    .font(.system(size: 11)).foregroundStyle(Theme.textTertiary)
+                            }
+                        }
+                        .toggleStyle(.switch).tint(Theme.accent)
                     }
 
                     section("Privacy & Security") {
@@ -69,7 +106,7 @@ struct SettingsView: View {
                     section("About") {
                         aboutRow("App", "VaultIndex for Mac")
                         aboutRow("Source", "Archive.org (Scrape + Metadata API)")
-                        aboutRow("Engine", "Native SwiftUI · AVKit player")
+                        aboutRow("Engine", "Native SwiftUI · VLCKit + AVKit + External Players")
                         aboutRow("Data location", "~/Library/Application Support/VaultIndex/")
                     }
                 }

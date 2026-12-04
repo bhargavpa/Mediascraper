@@ -64,6 +64,7 @@ struct GlassPanel: ViewModifier {
             .overlay(
                 RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
                     .fill(ThemeKit.panelTint.opacity(strong ? 0.07 : 0.035))
+                    .allowsHitTesting(false)
             )
             .overlay(
                 RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
@@ -71,6 +72,7 @@ struct GlassPanel: ViewModifier {
                         LinearGradient(colors: [ThemeKit.hairlineStrong, ThemeKit.hairline], startPoint: .top, endPoint: .bottom),
                         lineWidth: 1
                     )
+                    .allowsHitTesting(false)
             )
             .shadow(color: .black.opacity(ThemeKit.current == .dark ? 0.35 : 0.12), radius: 22, x: 0, y: 14)
     }
