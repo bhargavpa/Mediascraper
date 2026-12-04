@@ -1,5 +1,6 @@
 * text=auto
 *.apk binary
+*.dmg binary
 *.jar binary
 *.webp binary
 *.command text eol=lf
