@@ -57,6 +57,12 @@ enum class FileCategory(val label: String) {
   METADATA("Metadata & Torrents"),
 }
 
+enum class FileSourceFilter(val label: String) {
+  ALL("All"),
+  ORIGINAL("Original"),
+  DERIVATIVE("Derivative"),
+}
+
 @Serializable
 data class ScoreBreakdown(
   val total: Double = 0.0,

@@ -90,6 +90,7 @@ import com.vaultindex.tv.data.ArchiveFile
 import com.vaultindex.tv.data.ArchiveItem
 import com.vaultindex.tv.data.AudioPassthroughMode
 import com.vaultindex.tv.data.FileCategory
+import com.vaultindex.tv.data.FileSourceFilter
 import com.vaultindex.tv.data.MediaScope
 import com.vaultindex.tv.data.PlayerEngine
 import com.vaultindex.tv.data.SortMode
@@ -889,7 +890,17 @@ private fun MobileItemDetailScreen(
       }
     }
 
-    val visibleFiles = ui.itemFiles.filter { ui.selectedFileCategory == null || it.category == ui.selectedFileCategory }
+    var sourceFilter by remember(item.identifier) { mutableStateOf(FileSourceFilter.ALL) }
+    val categoryScopedFiles = ui.itemFiles.filter { ui.selectedFileCategory == null || it.category == ui.selectedFileCategory }
+    val origCount = categoryScopedFiles.count { it.source.equals("original", ignoreCase = true) }
+    val derivCount = categoryScopedFiles.count { !it.source.equals("original", ignoreCase = true) }
+    val visibleFiles = categoryScopedFiles.filter { f ->
+      when (sourceFilter) {
+        FileSourceFilter.ALL -> true
+        FileSourceFilter.ORIGINAL -> f.source.equals("original", ignoreCase = true)
+        FileSourceFilter.DERIVATIVE -> !f.source.equals("original", ignoreCase = true)
+      }
+    }
     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
       item {
         val sel = ui.selectedFileCategory == null
@@ -916,6 +927,53 @@ private fun MobileItemDetailScreen(
             colors = FilterChipDefaults.filterChipColors(
               selectedContainerColor = VaultPatina.copy(alpha = 0.22f),
               selectedLabelColor = VaultPatina,
+              containerColor = VaultBgSurface,
+              labelColor = VaultIvory,
+            ),
+          )
+        }
+      }
+    }
+
+    if (ui.itemFiles.isNotEmpty()) {
+      LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        item {
+          val sel = sourceFilter == FileSourceFilter.ALL
+          FilterChip(
+            selected = sel,
+            onClick = { sourceFilter = FileSourceFilter.ALL },
+            label = { Text("All Sources (${categoryScopedFiles.size})") },
+            colors = FilterChipDefaults.filterChipColors(
+              selectedContainerColor = VaultVermilion.copy(alpha = 0.22f),
+              selectedLabelColor = VaultVermilionBright,
+              containerColor = VaultBgSurface,
+              labelColor = VaultIvory,
+            ),
+          )
+        }
+        item {
+          val sel = sourceFilter == FileSourceFilter.ORIGINAL
+          FilterChip(
+            selected = sel,
+            onClick = { sourceFilter = FileSourceFilter.ORIGINAL },
+            label = { Text("Original ($origCount)") },
+            colors = FilterChipDefaults.filterChipColors(
+              selectedContainerColor = VaultVermilion.copy(alpha = 0.22f),
+              selectedLabelColor = VaultVermilionBright,
+              containerColor = VaultBgSurface,
+              labelColor = VaultIvory,
+            ),
+          )
+        }
+        item {
+          val sel = sourceFilter == FileSourceFilter.DERIVATIVE
+          FilterChip(
+            selected = sel,
+            onClick = { sourceFilter = FileSourceFilter.DERIVATIVE },
+            label = { Text("Derivative ($derivCount)") },
+            colors = FilterChipDefaults.filterChipColors(
+              selectedContainerColor = VaultVermilion.copy(alpha = 0.22f),
+              selectedLabelColor = VaultVermilionBright,
               containerColor = VaultBgSurface,
               labelColor = VaultIvory,
             ),
@@ -1123,8 +1181,8 @@ private fun MobileBucketsScreen(
             Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
               Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("#${idx + 1}", color = VaultAmber, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                Column(modifier = Modifier.weight(1f)) {
-                  Text(t.title, color = VaultIvory, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                  Text(t.title, color = VaultIvory, fontSize = 15.sp, lineHeight = 19.sp, fontWeight = FontWeight.Medium, maxLines = 3, overflow = TextOverflow.Ellipsis)
                   Text("${t.format}  •  ${t.url}", color = VaultMuted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
               }
@@ -1200,8 +1258,8 @@ private fun MobileFavoritesScreen(
             modifier = Modifier.fillMaxWidth(),
           ) {
             Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-              Text(item.title, color = VaultIvory, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-              Text("${item.identifier} • ${item.mediatype}", color = VaultMuted, fontSize = 12.sp)
+              Text(item.title, color = VaultIvory, fontSize = 16.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold, maxLines = 3, overflow = TextOverflow.Ellipsis)
+              Text("${item.identifier} • ${item.mediatype}", color = VaultMuted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
               FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(
                   onClick = { onPlayBest(item) },

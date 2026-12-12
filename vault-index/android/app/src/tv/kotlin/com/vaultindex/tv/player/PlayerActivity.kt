@@ -11,7 +11,9 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
+import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -23,8 +25,14 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -39,13 +47,18 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.media3.common.C
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.tv.material3.Button
@@ -56,10 +69,15 @@ import com.vaultindex.tv.data.AudioPassthroughMode
 import com.vaultindex.tv.data.PlayerEngine
 import com.vaultindex.tv.data.StreamProxyServer
 import com.vaultindex.tv.data.VaultStorage
+import com.vaultindex.tv.ui.theme.VaultAmber
 import com.vaultindex.tv.ui.theme.VaultBgCanvas
+import com.vaultindex.tv.ui.theme.VaultBgElevated
+import com.vaultindex.tv.ui.theme.VaultBgSurface
+import com.vaultindex.tv.ui.theme.VaultBorder
 import com.vaultindex.tv.ui.theme.VaultIvory
 import com.vaultindex.tv.ui.theme.VaultMuted
 import com.vaultindex.tv.ui.theme.VaultPatina
+import com.vaultindex.tv.ui.theme.VaultSky
 import com.vaultindex.tv.ui.theme.VaultTVTheme
 import com.vaultindex.tv.ui.theme.VaultVermilion
 import com.vaultindex.tv.ui.theme.VaultVermilionBright
@@ -69,6 +87,76 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.videolan.libvlc.MediaPlayer
+
+// ---- Data classes for nerd stats & audio track info ----
+
+data class NerdStats(
+  val videoCodec: String = "",
+  val videoResolution: String = "",
+  val videoFps: String = "",
+  val videoBitrate: String = "",
+  val audioCodec: String = "",
+  val audioChannels: String = "",
+  val audioBitrate: String = "",
+  val audioPassthrough: Boolean = false,
+  val bufferPct: String = "",
+  val networkBitrate: String = "",
+  val droppedFrames: String = "",
+)
+
+data class AudioTrackInfo(
+  val id: Int,
+  val name: String,
+  val codec: String = "",
+  val channels: String = "",
+  val selected: Boolean = false,
+)
+
+// ---- Codec label helpers ----
+
+private fun friendlyAudioCodec(raw: String): String {
+  val lc = raw.lowercase(Locale.ROOT)
+  return when {
+    "eac3-joc" in lc || "e-ac-3 joc" in lc || "joc" in lc -> "Dolby Atmos (EAC3-JOC)"
+    "eac3" in lc || "e-ac-3" in lc || "e_ac3" in lc -> "Dolby Digital+ (EAC3)"
+    "ac3" in lc || "a_ac3" in lc || "ac-3" in lc -> "Dolby Digital (AC3)"
+    "truehd" in lc || "mlp" in lc -> "Dolby TrueHD"
+    "dts-hd" in lc || "dtshd" in lc -> "DTS-HD MA"
+    "dts" in lc -> "DTS"
+    "flac" in lc -> "FLAC"
+    "opus" in lc -> "Opus"
+    "vorbis" in lc -> "Vorbis"
+    "aac" in lc || "mp4a" in lc -> "AAC"
+    "mp3" in lc || "mpeg" in lc -> "MP3"
+    "pcm" in lc || "wav" in lc -> "PCM"
+    lc.isBlank() -> ""
+    else -> raw.uppercase(Locale.ROOT)
+  }
+}
+
+private fun friendlyVideoCodec(raw: String): String {
+  val lc = raw.lowercase(Locale.ROOT)
+  return when {
+    "hevc" in lc || "h265" in lc || "h.265" in lc || "hvc1" in lc -> "HEVC (H.265)"
+    "h264" in lc || "h.264" in lc || "avc" in lc -> "H.264 (AVC)"
+    "vp9" in lc -> "VP9"
+    "vp8" in lc -> "VP8"
+    "av1" in lc || "av01" in lc -> "AV1"
+    "mpeg4" in lc || "mp4v" in lc -> "MPEG-4"
+    "mpeg2" in lc || "mpgv" in lc -> "MPEG-2"
+    lc.isBlank() -> ""
+    else -> raw.uppercase(Locale.ROOT)
+  }
+}
+
+private fun channelLabel(ch: Int): String = when (ch) {
+  1 -> "Mono"
+  2 -> "Stereo"
+  6 -> "5.1"
+  8 -> "7.1"
+  12 -> "7.1.4 (Atmos)"
+  else -> if (ch > 0) "${ch}ch" else ""
+}
 
 @OptIn(UnstableApi::class)
 class PlayerActivity : ComponentActivity() {
@@ -189,10 +277,119 @@ class PlayerActivity : ComponentActivity() {
     var controls by remember { mutableStateOf(VaultPlayerControls()) }
     val rootFocus = remember { FocusRequester() }
     val playButtonFocus = remember { FocusRequester() }
+    val seekBarFocus = remember { FocusRequester() }
     var hudActivityTick by remember { mutableIntStateOf(0) }
     var swallowNextUpKeyCode by remember { mutableStateOf<Int?>(null) }
     val currentTitle = queueTitles.getOrElse(currentIndex) { "Archive Stream" }
     val currentRawUrl = queueUrls.getOrElse(currentIndex) { "" }
+
+    // ---- New state: dialogs, nerd stats, audio tracks, seek bar ----
+    var showAudioTrackDialog by remember { mutableStateOf(false) }
+    var showSettingsDialog by remember { mutableStateOf(false) }
+    var showPlayerDialog by remember { mutableStateOf(false) }
+    val anyDialogOpen = showAudioTrackDialog || showSettingsDialog || showPlayerDialog
+    var showNerdStats by remember { mutableStateOf(false) }
+    var nerdStats by remember { mutableStateOf(NerdStats()) }
+    var audioTracks by remember { mutableStateOf<List<AudioTrackInfo>>(emptyList()) }
+    var seekBarFocused by remember { mutableStateOf(false) }
+    var seekStepMs by remember { mutableLongStateOf(10_000L) }
+    var seekOverlayText by remember { mutableStateOf("") }
+    var seekOverlayTick by remember { mutableIntStateOf(0) }
+
+    // ---- Collect ExoPlayer nerd stats + audio tracks periodically ----
+    LaunchedEffect(activeEngine, activeExoPlayer) {
+      if (activeEngine == PlayerEngine.EXOPLAYER) {
+        while (true) {
+          val p = activeExoPlayer
+          if (p != null) {
+            val vFmt = p.videoFormat
+            val aFmt = p.audioFormat
+            nerdStats = NerdStats(
+              videoCodec = friendlyVideoCodec(vFmt?.sampleMimeType?.substringAfter('/') ?: ""),
+              videoResolution = if ((vFmt?.width ?: 0) > 0) "${vFmt?.width}×${vFmt?.height}" else "",
+              videoFps = if ((vFmt?.frameRate ?: 0f) > 0f) String.format(Locale.US, "%.2f fps", vFmt?.frameRate) else "",
+              videoBitrate = if ((vFmt?.bitrate ?: 0) > 0) "${(vFmt?.bitrate ?: 0) / 1000} kbps" else "",
+              audioCodec = friendlyAudioCodec(aFmt?.sampleMimeType?.substringAfter('/') ?: ""),
+              audioChannels = channelLabel(aFmt?.channelCount ?: 0),
+              audioBitrate = if ((aFmt?.bitrate ?: 0) > 0) "${(aFmt?.bitrate ?: 0) / 1000} kbps" else "",
+              audioPassthrough = passthroughMode != AudioPassthroughMode.PCM_STEREO,
+            )
+            // Collect audio tracks list from ExoPlayer
+            val tracks = mutableListOf<AudioTrackInfo>()
+            var trackIdx = 0
+            for (g in p.currentTracks.groups) {
+              if (g.type == C.TRACK_TYPE_AUDIO) {
+                for (i in 0 until g.length) {
+                  val fmt = g.getTrackFormat(i)
+                  val codec = friendlyAudioCodec(fmt.sampleMimeType?.substringAfter('/') ?: "")
+                  val ch = channelLabel(fmt.channelCount)
+                  val lang = fmt.language ?: ""
+                  val label = fmt.label ?: ""
+                  val name = buildList {
+                    if (label.isNotBlank()) add(label)
+                    else if (lang.isNotBlank()) add(lang.uppercase(Locale.ROOT))
+                    if (codec.isNotBlank()) add(codec)
+                    if (ch.isNotBlank()) add(ch)
+                    if (fmt.bitrate > 0) add("${fmt.bitrate / 1000} kbps")
+                  }.joinToString(" · ").ifBlank { "Track ${trackIdx + 1}" }
+                  tracks.add(AudioTrackInfo(id = trackIdx, name = name, codec = codec, channels = ch, selected = g.isTrackSelected(i)))
+                  trackIdx++
+                }
+              }
+            }
+            audioTracks = tracks
+          }
+          delay(1000)
+        }
+      }
+    }
+
+    // ---- Collect LibVLC nerd stats + audio tracks periodically ----
+    LaunchedEffect(activeEngine, activeVlcPlayer) {
+      if (activeEngine == PlayerEngine.LIBVLC) {
+        while (true) {
+          val vp = activeVlcPlayer
+          if (vp != null) {
+            val curAudioId = vp.audioTrack
+            val curAudioName = vp.audioTracks?.firstOrNull { it.id == curAudioId }?.name ?: ""
+            // Parse codec info from LibVLC track name (e.g. "English [EAC3-JOC 6ch]")
+            val parsedCodec = friendlyAudioCodec(curAudioName)
+
+            // Video resolution: try getVideoSize or fallback
+            val vRes = try {
+              val vScale = vp.videoScale
+              "" // LibVLC TrackDescription doesn't expose resolution; ExoPlayer provides this
+            } catch (_: Exception) { "" }
+
+            nerdStats = NerdStats(
+              videoResolution = vRes,
+              audioCodec = parsedCodec,
+              audioChannels = "",
+              audioPassthrough = vp.canDoPassthrough(),
+            )
+            audioTracks = (vp.audioTracks?.toList().orEmpty()).filter { it.id >= 0 }.map { t ->
+              val trackCodec = friendlyAudioCodec(t.name ?: "")
+              AudioTrackInfo(
+                id = t.id,
+                name = t.name ?: "Track ${t.id}",
+                codec = trackCodec,
+                channels = "", // not available from TrackDescription
+                selected = t.id == curAudioId,
+              )
+            }
+          }
+          delay(1000)
+        }
+      }
+    }
+
+    // ---- Hide seek overlay after brief delay ----
+    LaunchedEffect(seekOverlayTick) {
+      if (seekOverlayText.isNotBlank()) {
+        delay(1200)
+        seekOverlayText = ""
+      }
+    }
 
     LaunchedEffect(currentIndex, useProxy) {
       if (useProxy) {
@@ -213,12 +410,17 @@ class PlayerActivity : ComponentActivity() {
         delay(40)
         runCatching { playButtonFocus.requestFocus() }
       } else {
+        seekBarFocused = false
         runCatching { rootFocus.requestFocus() }
       }
     }
 
     DisposableEffect(Unit) {
       keyDispatchHandler = { event ->
+        // When any dialog is open, don't intercept keys — let Compose handle D-pad focus
+        if (showAudioTrackDialog || showSettingsDialog || showPlayerDialog) {
+          false
+        } else {
         val code = event.keyCode
         when (event.action) {
           KeyEvent.ACTION_UP -> {
@@ -255,23 +457,38 @@ class PlayerActivity : ComponentActivity() {
                 true
               }
               KeyEvent.KEYCODE_MEDIA_FAST_FORWARD -> {
-                controls.seekDelta(15_000L)
+                controls.seekDelta(seekStepMs)
                 hudVisible = true
                 hudActivityTick += 1
+                seekOverlayText = "+${seekStepMs / 1000}s"
+                seekOverlayTick += 1
                 swallowNextUpKeyCode = code
                 true
               }
               KeyEvent.KEYCODE_MEDIA_REWIND -> {
-                controls.seekDelta(-15_000L)
+                controls.seekDelta(-seekStepMs)
                 hudVisible = true
                 hudActivityTick += 1
+                seekOverlayText = "-${seekStepMs / 1000}s"
+                seekOverlayTick += 1
                 swallowNextUpKeyCode = code
                 true
               }
               KeyEvent.KEYCODE_DPAD_LEFT -> {
-                if (!hudVisible && !isAudio) {
-                  controls.seekDelta(-15_000L)
-                  hudVisible = true
+                if (seekBarFocused && hudVisible) {
+                  // VLC-style fine/fast scrub when progress bar focused
+                  val step = if (event.repeatCount > 5) seekStepMs * 3 else if (event.repeatCount > 2) seekStepMs * 2 else seekStepMs
+                  controls.seekDelta(-step)
+                  hudActivityTick += 1
+                  seekOverlayText = "-${step / 1000}s"
+                  seekOverlayTick += 1
+                  swallowNextUpKeyCode = code
+                  true
+                } else if (!hudVisible && !isAudio) {
+                  // D-pad left = seek back when HUD hidden
+                  controls.seekDelta(-seekStepMs)
+                  seekOverlayText = "-${seekStepMs / 1000}s"
+                  seekOverlayTick += 1
                   hudActivityTick += 1
                   swallowNextUpKeyCode = code
                   true
@@ -281,9 +498,18 @@ class PlayerActivity : ComponentActivity() {
                 }
               }
               KeyEvent.KEYCODE_DPAD_RIGHT -> {
-                if (!hudVisible && !isAudio) {
-                  controls.seekDelta(15_000L)
-                  hudVisible = true
+                if (seekBarFocused && hudVisible) {
+                  val step = if (event.repeatCount > 5) seekStepMs * 3 else if (event.repeatCount > 2) seekStepMs * 2 else seekStepMs
+                  controls.seekDelta(step)
+                  hudActivityTick += 1
+                  seekOverlayText = "+${step / 1000}s"
+                  seekOverlayTick += 1
+                  swallowNextUpKeyCode = code
+                  true
+                } else if (!hudVisible && !isAudio) {
+                  controls.seekDelta(seekStepMs)
+                  seekOverlayText = "+${seekStepMs / 1000}s"
+                  seekOverlayTick += 1
                   hudActivityTick += 1
                   swallowNextUpKeyCode = code
                   true
@@ -318,15 +544,20 @@ class PlayerActivity : ComponentActivity() {
           }
           else -> false
         }
+        } // end else (no dialog open)
       }
       onDispose { keyDispatchHandler = null }
     }
 
     BackHandler {
-      if (hudVisible && !isAudio) {
-        hudVisible = false
-      } else {
-        onExit()
+      when {
+        showAudioTrackDialog || showSettingsDialog || showPlayerDialog -> {
+          showAudioTrackDialog = false
+          showSettingsDialog = false
+          showPlayerDialog = false
+        }
+        hudVisible && !isAudio -> hudVisible = false
+        else -> onExit()
       }
     }
 
@@ -335,6 +566,7 @@ class PlayerActivity : ComponentActivity() {
         .fillMaxSize()
         .background(VaultBgCanvas)
         .focusRequester(rootFocus)
+        .focusProperties { canFocus = !anyDialogOpen }
         .focusable(),
     ) {
       if (activeEngine == PlayerEngine.LIBVLC) {
@@ -409,6 +641,81 @@ class PlayerActivity : ComponentActivity() {
         )
       }
 
+      // ---- Nerd stats overlay (top-right, non-obstructive) ----
+      if (showNerdStats) {
+        Box(
+          modifier = Modifier
+            .align(Alignment.TopEnd)
+            .padding(16.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .background(Color.Black.copy(alpha = 0.72f))
+            .border(1.dp, VaultBorder, RoundedCornerShape(8.dp))
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        ) {
+          Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            if (nerdStats.videoCodec.isNotBlank() || nerdStats.videoResolution.isNotBlank()) {
+              val videoParts = buildList {
+                if (nerdStats.videoCodec.isNotBlank()) add(nerdStats.videoCodec)
+                if (nerdStats.videoResolution.isNotBlank()) add(nerdStats.videoResolution)
+                if (nerdStats.videoFps.isNotBlank()) add(nerdStats.videoFps)
+                if (nerdStats.videoBitrate.isNotBlank()) add(nerdStats.videoBitrate)
+              }
+              Text(
+                text = "Video: ${videoParts.joinToString(" · ")}",
+                color = VaultPatina,
+                fontSize = 12.sp,
+                fontFamily = FontFamily.Monospace,
+                fontWeight = FontWeight.Medium,
+              )
+            }
+            if (nerdStats.audioCodec.isNotBlank()) {
+              val audioParts = buildList {
+                add(nerdStats.audioCodec)
+                if (nerdStats.audioChannels.isNotBlank()) add(nerdStats.audioChannels)
+                if (nerdStats.audioBitrate.isNotBlank()) add(nerdStats.audioBitrate)
+                add(if (nerdStats.audioPassthrough) "Passthrough" else "Decoded")
+              }
+              Text(
+                text = "Audio: ${audioParts.joinToString(" · ")}",
+                color = VaultAmber,
+                fontSize = 12.sp,
+                fontFamily = FontFamily.Monospace,
+                fontWeight = FontWeight.Medium,
+              )
+            }
+            val engineTag = if (activeEngine == PlayerEngine.LIBVLC) "LibVLC" else "ExoPlayer"
+            Text(
+              text = "Engine: $engineTag · ${passthroughMode.label.substringBefore(' ')}",
+              color = VaultSky,
+              fontSize = 11.sp,
+              fontFamily = FontFamily.Monospace,
+            )
+            if (useProxy) {
+              val hits = StreamProxyServer.cacheHits.get()
+              Text(text = "Proxy: $hits cache hits", color = VaultMuted, fontSize = 11.sp, fontFamily = FontFamily.Monospace)
+            }
+          }
+        }
+      }
+
+      // ---- Seek overlay (center, brief — shown when HUD hidden and user D-pad seeks) ----
+      if (seekOverlayText.isNotBlank() && !hudVisible) {
+        Box(
+          modifier = Modifier
+            .align(Alignment.Center)
+            .clip(RoundedCornerShape(10.dp))
+            .background(Color.Black.copy(alpha = 0.78f))
+            .padding(horizontal = 24.dp, vertical = 14.dp),
+        ) {
+          Text(
+            text = "${VaultMediaCore.formatMs(positionMs)}  ($seekOverlayText)",
+            color = VaultIvory,
+            fontSize = 20.sp,
+            fontWeight = FontWeight.Bold,
+          )
+        }
+      }
+
       if (isBuffering && !hudVisible && !isAudio) {
         Box(
           modifier = Modifier
@@ -427,7 +734,9 @@ class PlayerActivity : ComponentActivity() {
         visible = hudVisible || isAudio,
         enter = fadeIn(),
         exit = fadeOut(),
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier
+          .fillMaxSize()
+          .focusProperties { canFocus = !anyDialogOpen },
       ) {
         BoxWithConstraints(
           modifier = Modifier
@@ -466,34 +775,29 @@ class PlayerActivity : ComponentActivity() {
                 verticalArrangement = Arrangement.spacedBy(4.dp),
               ) {
                 Text(
-                  text = if (activeEngine == PlayerEngine.LIBVLC) "LibVLC Engine" else "ExoPlayer",
+                  text = if (activeEngine == PlayerEngine.LIBVLC) "LibVLC" else "ExoPlayer",
                   color = VaultVermilionBright,
                   fontSize = 13.sp,
                   fontWeight = FontWeight.SemiBold,
                 )
                 Text(
-                  text = passthroughMode.label,
+                  text = passthroughMode.label.substringBefore(' ') + " Passthrough",
                   color = VaultPatina,
                   fontSize = 13.sp,
                   fontWeight = FontWeight.SemiBold,
                 )
-                if (useProxy) {
-                  val hits = StreamProxyServer.cacheHits.get()
+                if (nerdStats.audioCodec.isNotBlank()) {
                   Text(
-                    text = if (hits > 0L) "Range Proxy ($hits cache hits)" else "Range Proxy",
-                    color = VaultMuted,
+                    text = nerdStats.audioCodec + if (nerdStats.audioChannels.isNotBlank()) " ${nerdStats.audioChannels}" else "",
+                    color = VaultAmber,
                     fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
                   )
-                }
-                if (audioInfo.isNotBlank()) {
+                } else if (audioInfo.isNotBlank()) {
                   Text(text = audioInfo, color = VaultMuted, fontSize = 13.sp)
                 }
                 if (queueUrls.size > 1) {
-                  Text(
-                    text = "Item ${currentIndex + 1} / ${queueUrls.size}",
-                    color = VaultMuted,
-                    fontSize = 13.sp,
-                  )
+                  Text(text = "Item ${currentIndex + 1} / ${queueUrls.size}", color = VaultMuted, fontSize = 13.sp)
                 }
               }
               if (isBuffering) {
@@ -513,19 +817,24 @@ class PlayerActivity : ComponentActivity() {
                 .fillMaxWidth(),
               verticalArrangement = Arrangement.spacedBy(if (isCompact) 8.dp else 12.dp),
             ) {
+              // ---- Focusable seek bar ----
               Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 val progress = if (durationMs > 0L) (positionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f) else 0f
                 Box(
                   modifier = Modifier
                     .fillMaxWidth()
-                    .height(6.dp)
-                    .background(Color.White.copy(alpha = 0.2f)),
+                    .height(if (seekBarFocused) 10.dp else 6.dp)
+                    .clip(RoundedCornerShape(3.dp))
+                    .background(Color.White.copy(alpha = 0.2f))
+                    .focusRequester(seekBarFocus)
+                    .onFocusChanged { seekBarFocused = it.isFocused }
+                    .focusable(),
                 ) {
                   Box(
                     modifier = Modifier
                       .fillMaxWidth(progress)
-                      .height(6.dp)
-                      .background(VaultVermilion),
+                      .height(if (seekBarFocused) 10.dp else 6.dp)
+                      .background(if (seekBarFocused) VaultVermilionBright else VaultVermilion),
                   )
                 }
                 Row(
@@ -533,6 +842,9 @@ class PlayerActivity : ComponentActivity() {
                   horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                   Text(text = VaultMediaCore.formatMs(positionMs), color = VaultIvory, fontSize = 13.sp)
+                  if (seekBarFocused) {
+                    Text(text = "D-Pad Left/Right to seek", color = VaultAmber, fontSize = 11.sp)
+                  }
                   Text(
                     text = if (durationMs > 0L) VaultMediaCore.formatMs(durationMs) else "Streaming",
                     color = VaultMuted,
@@ -541,114 +853,239 @@ class PlayerActivity : ComponentActivity() {
                 }
               }
 
-              FlowRow(
+              // ---- Main control row: Play, Audio, Subs, Aspect, Player, Settings ----
+              Row(
+                modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
               ) {
                 Button(
                   onClick = { hudActivityTick += 1; controls.togglePlay() },
                   modifier = Modifier.focusRequester(playButtonFocus),
-                  colors = ButtonDefaults.colors(
-                    containerColor = VaultVermilion,
-                    contentColor = Color.White,
-                  ),
+                  colors = ButtonDefaults.colors(containerColor = VaultVermilion, contentColor = Color.White),
                 ) {
                   Text(if (isPlaying) "Pause" else "Play", maxLines = 1)
                 }
-
-                OutlinedButton(onClick = { hudActivityTick += 1; controls.seekDelta(-15_000L) }) { Text("-15s", maxLines = 1) }
-                OutlinedButton(onClick = { hudActivityTick += 1; controls.seekDelta(15_000L) }) { Text("+15s", maxLines = 1) }
 
                 if (queueUrls.size > 1) {
                   OutlinedButton(
                     onClick = {
                       hudActivityTick += 1
-                      if (currentIndex > 0) {
-                        onSavePosition(currentRawUrl, controls.positionMs())
-                        currentIndex -= 1
-                      }
+                      if (currentIndex > 0) { onSavePosition(currentRawUrl, controls.positionMs()); currentIndex -= 1 }
                     },
                     enabled = currentIndex > 0,
                   ) { Text("Prev", maxLines = 1) }
                   OutlinedButton(
                     onClick = {
                       hudActivityTick += 1
-                      if (currentIndex < queueUrls.lastIndex) {
-                        onSavePosition(currentRawUrl, controls.positionMs())
-                        currentIndex += 1
-                      }
+                      if (currentIndex < queueUrls.lastIndex) { onSavePosition(currentRawUrl, controls.positionMs()); currentIndex += 1 }
                     },
                     enabled = currentIndex < queueUrls.lastIndex,
                   ) { Text("Next", maxLines = 1) }
                 }
 
-                OutlinedButton(onClick = { hudActivityTick += 1; controls.cycleAudio() }) { Text("Audio Track", maxLines = 1) }
-
-                OutlinedButton(
-                  onClick = {
-                    hudActivityTick += 1
-                    val nextMode = when (passthroughMode) {
-                      AudioPassthroughMode.AUTO_PASSTHROUGH -> AudioPassthroughMode.FORCE_PASSTHROUGH
-                      AudioPassthroughMode.FORCE_PASSTHROUGH -> AudioPassthroughMode.PCM_STEREO
-                      AudioPassthroughMode.PCM_STEREO -> AudioPassthroughMode.AUTO_PASSTHROUGH
-                    }
-                    onSavePosition(currentRawUrl, controls.positionMs())
-                    passthroughMode = nextMode
-                  },
-                ) {
-                  Text("HDMI: ${passthroughMode.label.substringBefore(' ')}", maxLines = 1)
+                OutlinedButton(onClick = { hudActivityTick += 1; showAudioTrackDialog = true }) {
+                  val activeTrack = audioTracks.firstOrNull { it.selected }
+                  val lbl = if (activeTrack != null && activeTrack.codec.isNotBlank()) activeTrack.codec.take(12) else "Audio"
+                  Text(lbl, maxLines = 1)
                 }
 
-                OutlinedButton(onClick = {
-                  hudActivityTick += 1
-                  subtitlesEnabled = !subtitlesEnabled
-                  controls.toggleSubs()
-                }) {
-                  Text(if (subtitlesEnabled) "Subs: On" else "Subs: Off", maxLines = 1)
+                OutlinedButton(onClick = { hudActivityTick += 1; subtitlesEnabled = !subtitlesEnabled; controls.toggleSubs() }) {
+                  Text(if (subtitlesEnabled) "Subs On" else "Subs Off", maxLines = 1)
                 }
 
-                OutlinedButton(onClick = {
-                  hudActivityTick += 1
-                  aspectIndex = (aspectIndex + 1) % 3
-                }) {
-                  val lbl = when (aspectIndex) {
-                    1 -> "Fill"
-                    2 -> "Zoom"
-                    else -> "Fit"
-                  }
-                  Text("Aspect: $lbl", maxLines = 1)
+                OutlinedButton(onClick = { hudActivityTick += 1; aspectIndex = (aspectIndex + 1) % 3 }) {
+                  val lbl = when (aspectIndex) { 1 -> "Fill"; 2 -> "Zoom"; else -> "Fit" }
+                  Text(lbl, maxLines = 1)
+                }
+
+                OutlinedButton(onClick = { hudActivityTick += 1; showPlayerDialog = true }) {
+                  Text(if (activeEngine == PlayerEngine.LIBVLC) "LibVLC" else "ExoPlayer", maxLines = 1)
+                }
+
+                Spacer(modifier = Modifier.weight(1f))
+
+                OutlinedButton(onClick = { hudActivityTick += 1; showSettingsDialog = true }) {
+                  Text("Settings", maxLines = 1)
                 }
               }
 
-              FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-              ) {
-                OutlinedButton(
-                  onClick = {
-                    hudActivityTick += 1
-                    onSavePosition(currentRawUrl, controls.positionMs())
-                    activeEngine = if (activeEngine == PlayerEngine.LIBVLC) PlayerEngine.EXOPLAYER else PlayerEngine.LIBVLC
-                  },
-                ) {
-                  Text(if (activeEngine == PlayerEngine.LIBVLC) "Use ExoPlayer" else "Use LibVLC", maxLines = 1)
-                }
-                Text("External:", color = VaultMuted, fontSize = 13.sp, modifier = Modifier.padding(top = 10.dp))
-                OutlinedButton(onClick = { hudActivityTick += 1; onLaunchExternal(PlayerEngine.VLC, currentRawUrl, currentTitle) }) {
-                  Text("VLC", maxLines = 1)
-                }
-                OutlinedButton(onClick = { hudActivityTick += 1; onLaunchExternal(PlayerEngine.MPV, currentRawUrl, currentTitle) }) {
-                  Text("MPV", maxLines = 1)
-                }
-                OutlinedButton(onClick = { hudActivityTick += 1; onLaunchExternal(PlayerEngine.KODI, currentRawUrl, currentTitle) }) {
-                  Text("Kodi", maxLines = 1)
-                }
-                OutlinedButton(onClick = { hudActivityTick += 1; onLaunchExternal(PlayerEngine.SYSTEM_CHOOSER, currentRawUrl, currentTitle) }) {
-                  Text("Other…", maxLines = 1)
-                }
-              }
             }
           }
+        }
+      }
+
+      // ==== AUDIO TRACK SELECTION DIALOG ====
+      if (showAudioTrackDialog) {
+        DialogOverlay(title = "Select Audio Track", onDismiss = { showAudioTrackDialog = false }) {
+          if (audioTracks.isEmpty()) {
+            Text("No audio tracks detected yet", color = VaultMuted, fontSize = 14.sp)
+          } else {
+            audioTracks.forEachIndexed { idx, track ->
+              val focusReq = remember { FocusRequester() }
+              LaunchedEffect(idx) { if (track.selected) runCatching { focusReq.requestFocus() } }
+              Button(
+                onClick = {
+                  if (activeEngine == PlayerEngine.LIBVLC) activeVlcPlayer?.setAudioTrack(track.id) else controls.cycleAudio()
+                  showAudioTrackDialog = false
+                },
+                modifier = Modifier.fillMaxWidth().focusRequester(focusReq),
+                colors = ButtonDefaults.colors(
+                  containerColor = if (track.selected) VaultVermilion else VaultBgElevated,
+                  contentColor = VaultIvory, focusedContainerColor = VaultVermilionBright,
+                ),
+              ) {
+                Row(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                  Column(modifier = Modifier.weight(1f)) {
+                    Text(track.name, fontSize = 15.sp, fontWeight = if (track.selected) FontWeight.Bold else FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    if (track.codec.isNotBlank() || track.channels.isNotBlank()) {
+                      Text(listOf(track.codec, track.channels).filter { it.isNotBlank() }.joinToString(" · "), fontSize = 12.sp, color = if (track.selected) VaultIvory.copy(alpha = 0.8f) else VaultMuted)
+                    }
+                  }
+                  if (track.selected) Text("Active", color = VaultPatina, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                }
+              }
+              if (idx < audioTracks.lastIndex) Spacer(modifier = Modifier.height(6.dp))
+            }
+          }
+        }
+      }
+
+      // ==== PLAYER SELECTION DIALOG ====
+      if (showPlayerDialog) {
+        DialogOverlay(title = "Select Player", onDismiss = { showPlayerDialog = false }) {
+          Text("Built-in", color = VaultPatina, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+          Spacer(modifier = Modifier.height(6.dp))
+          listOf(PlayerEngine.LIBVLC, PlayerEngine.EXOPLAYER).forEach { eng ->
+            val isCurrent = activeEngine == eng
+            Button(
+              onClick = { if (!isCurrent) { onSavePosition(currentRawUrl, controls.positionMs()); activeEngine = eng }; showPlayerDialog = false },
+              modifier = Modifier.fillMaxWidth(),
+              colors = ButtonDefaults.colors(containerColor = if (isCurrent) VaultVermilion else VaultBgElevated, contentColor = VaultIvory, focusedContainerColor = VaultVermilionBright),
+            ) {
+              Row(modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text(eng.label.substringBefore('(').trim(), fontSize = 14.sp)
+                if (isCurrent) Text("Active", color = VaultPatina, fontWeight = FontWeight.Bold)
+              }
+            }
+            Spacer(modifier = Modifier.height(4.dp))
+          }
+          Spacer(modifier = Modifier.height(12.dp))
+          Text("External", color = VaultAmber, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+          Spacer(modifier = Modifier.height(6.dp))
+          val externals = listOf(PlayerEngine.VLC, PlayerEngine.MPV, PlayerEngine.KODI, PlayerEngine.MX_FREE, PlayerEngine.SYSTEM_CHOOSER)
+          externals.forEach { eng ->
+            OutlinedButton(onClick = { showPlayerDialog = false; onLaunchExternal(eng, currentRawUrl, currentTitle) }, modifier = Modifier.fillMaxWidth()) {
+              Text(eng.label, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+            Spacer(modifier = Modifier.height(4.dp))
+          }
+        }
+      }
+
+      // ==== SETTINGS DIALOG ====
+      if (showSettingsDialog) {
+        DialogOverlay(title = "Player Settings", onDismiss = { showSettingsDialog = false }) {
+          Text("HDMI Passthrough", color = VaultPatina, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+          Spacer(modifier = Modifier.height(4.dp))
+          AudioPassthroughMode.entries.forEach { mode ->
+            val isCurrent = passthroughMode == mode
+            Button(
+              onClick = { onSavePosition(currentRawUrl, controls.positionMs()); passthroughMode = mode },
+              modifier = Modifier.fillMaxWidth(),
+              colors = ButtonDefaults.colors(
+                containerColor = if (isCurrent) VaultVermilion else VaultBgElevated,
+                contentColor = VaultIvory,
+                focusedContainerColor = VaultVermilionBright,
+              ),
+            ) {
+              Column(modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp)) {
+                Text(mode.label, fontSize = 14.sp, fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Medium)
+                Text(mode.description, fontSize = 11.sp, color = VaultMuted, maxLines = 2)
+              }
+            }
+            Spacer(modifier = Modifier.height(4.dp))
+          }
+          Spacer(modifier = Modifier.height(12.dp))
+          Text("D-pad Seek Step", color = VaultPatina, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+          Spacer(modifier = Modifier.height(4.dp))
+          Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            listOf(5000L to "5s", 10000L to "10s", 15000L to "15s", 30000L to "30s").forEach { (ms, lbl) ->
+              Button(
+                onClick = { seekStepMs = ms },
+                colors = ButtonDefaults.colors(
+                  containerColor = if (seekStepMs == ms) VaultVermilion else VaultBgElevated,
+                  contentColor = VaultIvory,
+                  focusedContainerColor = VaultVermilionBright,
+                ),
+              ) { Text(lbl) }
+            }
+          }
+          Spacer(modifier = Modifier.height(12.dp))
+          Button(
+            onClick = { showNerdStats = !showNerdStats },
+            modifier = Modifier.fillMaxWidth(),
+            colors = ButtonDefaults.colors(
+              containerColor = if (showNerdStats) VaultVermilion else VaultBgElevated,
+              contentColor = VaultIvory,
+              focusedContainerColor = VaultVermilionBright,
+            ),
+          ) {
+            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+              Text("Nerd Stats Overlay", fontSize = 14.sp)
+              Text(if (showNerdStats) "ON" else "OFF", color = if (showNerdStats) VaultPatina else VaultMuted)
+            }
+          }
+          Spacer(modifier = Modifier.height(8.dp))
+          Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text("Stream Proxy", color = VaultMuted, fontSize = 13.sp)
+            Text(if (useProxy) "Active" else "Off", color = if (useProxy) VaultPatina else VaultMuted, fontSize = 13.sp)
+          }
+        }
+      }
+    }
+  }
+
+  @Composable
+  private fun DialogOverlay(title: String, onDismiss: () -> Unit, content: @Composable () -> Unit) {
+    val firstItemFocus = remember { FocusRequester() }
+    // Auto-focus first item in the dialog after a brief delay
+    LaunchedEffect(Unit) { delay(100); runCatching { firstItemFocus.requestFocus() } }
+    Box(
+      modifier = Modifier
+        .fillMaxSize()
+        .background(Color.Black.copy(alpha = 0.85f))
+        .focusable(),
+      contentAlignment = Alignment.Center,
+    ) {
+      Column(
+        modifier = Modifier
+          .widthIn(max = 520.dp)
+          .heightIn(max = 480.dp)
+          .clip(RoundedCornerShape(16.dp))
+          .background(VaultBgSurface)
+          .border(1.dp, VaultBorder, RoundedCornerShape(16.dp))
+          .padding(24.dp)
+          .focusGroup(),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+      ) {
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.SpaceBetween,
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          Text(title, color = VaultIvory, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+          OutlinedButton(onClick = onDismiss) { Text("Close", maxLines = 1) }
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+        Column(
+          modifier = Modifier
+            .weight(1f, fill = false)
+            .verticalScroll(rememberScrollState())
+            .focusRequester(firstItemFocus),
+          verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+          content()
         }
       }
     }

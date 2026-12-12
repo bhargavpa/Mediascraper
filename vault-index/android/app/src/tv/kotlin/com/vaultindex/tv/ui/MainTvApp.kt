@@ -83,6 +83,7 @@ import com.vaultindex.tv.data.ArchiveFile
 import com.vaultindex.tv.data.ArchiveItem
 import com.vaultindex.tv.data.AudioPassthroughMode
 import com.vaultindex.tv.data.FileCategory
+import com.vaultindex.tv.data.FileSourceFilter
 import com.vaultindex.tv.data.MediaScope
 import com.vaultindex.tv.data.PlayerEngine
 import com.vaultindex.tv.data.SortMode
@@ -761,7 +762,7 @@ private fun ArchiveResultTvCard(
               color = VaultIvory,
               fontSize = 17.sp,
               fontWeight = FontWeight.SemiBold,
-              maxLines = 1,
+              maxLines = 2,
               overflow = TextOverflow.Ellipsis,
               modifier = Modifier.weight(1f),
             )
@@ -993,8 +994,18 @@ private fun ItemDetailScreen(
       }
     }
 
-    // Category filter tabs for scraped files
-    val visibleFiles = ui.itemFiles.filter { ui.selectedFileCategory == null || it.category == ui.selectedFileCategory }
+    // Category + Source (Original / Derivative) filter tabs for scraped files
+    var sourceFilter by remember(item.identifier) { mutableStateOf(FileSourceFilter.ALL) }
+    val categoryScopedFiles = ui.itemFiles.filter { ui.selectedFileCategory == null || it.category == ui.selectedFileCategory }
+    val origCount = categoryScopedFiles.count { it.source.equals("original", ignoreCase = true) }
+    val derivCount = categoryScopedFiles.count { !it.source.equals("original", ignoreCase = true) }
+    val visibleFiles = categoryScopedFiles.filter { f ->
+      when (sourceFilter) {
+        FileSourceFilter.ALL -> true
+        FileSourceFilter.ORIGINAL -> f.source.equals("original", ignoreCase = true)
+        FileSourceFilter.DERIVATIVE -> !f.source.equals("original", ignoreCase = true)
+      }
+    }
     FlowRow(
       modifier = Modifier.fillMaxWidth(),
       horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -1016,6 +1027,38 @@ private fun ItemDetailScreen(
             onClick = { onSelectCategory(cat) },
           )
         }
+      }
+    }
+    if (ui.itemFiles.isNotEmpty()) {
+      FlowRow(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+      ) {
+        Text(
+          text = "Source:",
+          color = VaultMuted,
+          fontSize = 12.sp,
+          modifier = Modifier.padding(top = 6.dp),
+        )
+        TvChip(
+          label = "All (${categoryScopedFiles.size})",
+          selected = sourceFilter == FileSourceFilter.ALL,
+          compact = layoutSpec.isCompact,
+          onClick = { sourceFilter = FileSourceFilter.ALL },
+        )
+        TvChip(
+          label = "Original ($origCount)",
+          selected = sourceFilter == FileSourceFilter.ORIGINAL,
+          compact = layoutSpec.isCompact,
+          onClick = { sourceFilter = FileSourceFilter.ORIGINAL },
+        )
+        TvChip(
+          label = "Derivative ($derivCount)",
+          selected = sourceFilter == FileSourceFilter.DERIVATIVE,
+          compact = layoutSpec.isCompact,
+          onClick = { sourceFilter = FileSourceFilter.DERIVATIVE },
+        )
       }
     }
 
@@ -1051,7 +1094,7 @@ private fun ItemDetailScreen(
                 modifier = Modifier.weight(1f),
               ) {
                 Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
-                  Text(f.name, color = VaultIvory, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                  Text(f.name, color = VaultIvory, fontSize = 14.sp, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
                   val specs = buildList {
                     add(f.format)
                     add(f.source)
@@ -1232,8 +1275,16 @@ private fun BucketsScreen(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
               ) {
                 Text("#${idx + 1}", color = VaultAmber, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                Column(modifier = Modifier.weight(1f)) {
-                  Text(t.title, color = VaultIvory, fontSize = 15.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                  Text(
+                    t.title,
+                    color = VaultIvory,
+                    fontSize = 15.sp,
+                    lineHeight = 19.sp,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis,
+                  )
                   Text("${t.format}  •  ${t.url}", color = VaultMuted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
               }
@@ -1291,9 +1342,17 @@ private fun FavoritesScreen(
               ),
               modifier = Modifier.weight(1f),
             ) {
-              Column(modifier = Modifier.padding(14.dp)) {
-                Text(item.title, color = VaultIvory, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                Text("${item.identifier} • ${item.mediatype}", color = VaultMuted, fontSize = 13.sp)
+              Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                  item.title,
+                  color = VaultIvory,
+                  fontSize = 16.sp,
+                  lineHeight = 20.sp,
+                  fontWeight = FontWeight.SemiBold,
+                  maxLines = 3,
+                  overflow = TextOverflow.Ellipsis,
+                )
+                Text("${item.identifier} • ${item.mediatype}", color = VaultMuted, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
               }
             }
             Button(
