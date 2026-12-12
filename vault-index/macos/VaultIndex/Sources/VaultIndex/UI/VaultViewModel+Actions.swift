@@ -37,7 +37,7 @@ extension VaultViewModel {
             }
             guard let best = ArchiveRepository.pickBestPlayableFile(files, preferAVKitCompatible: chosen == .builtInAVKit),
                   let url = URL(string: best.downloadURL) else {
-                self.statusBanner = "No playable stream found in \(item.title)"; return
+                self.showToast("No playable stream found in \(item.title)", type: .warning); return
             }
             let info = self.buildMediaInfo(item: item, file: best, subtitleURLs: ArchiveRepository.pickSubtitleURLs(files))
             self.launchPlayback(url: url, title: item.title, info: info, engine: chosen)
@@ -147,7 +147,7 @@ extension VaultViewModel {
             }
             guard let best = ArchiveRepository.pickBestPlayableFile(files),
                   let url = URL(string: best.downloadURL) else {
-                self.statusBanner = "No downloadable stream found in \(item.title)"; return
+                self.showToast("No downloadable stream found in \(item.title)", type: .warning); return
             }
             let fileName = best.name.components(separatedBy: "/").last ?? best.name
             self.downloadURL(url, title: item.title, fileName: fileName)
@@ -170,7 +170,7 @@ extension VaultViewModel {
         let entry = DownloadTaskItem(title: title, fileName: fileName, sourceURL: url, status: .preparing)
         let id = entry.id
         downloads.insert(entry, at: 0)
-        statusBanner = "Starting fast multi-thread download: \(fileName)"
+        showToast("Starting fast multi-thread download: \(fileName)", type: .info)
 
         let task = Task { [weak self] in
             do {
@@ -197,7 +197,7 @@ extension VaultViewModel {
                     self.downloads[idx].downloadedBytes = max(self.downloads[idx].downloadedBytes, self.downloads[idx].totalBytes)
                 }
                 self.downloadTasks.removeValue(forKey: id)
-                self.statusBanner = "Downloaded \(destURL.lastPathComponent) to Downloads"
+                self.showToast("Downloaded \(destURL.lastPathComponent) to Downloads", type: .success)
             } catch is CancellationError {
                 guard let self else { return }
                 if let idx = self.downloads.firstIndex(where: { $0.id == id }) {
@@ -210,7 +210,7 @@ extension VaultViewModel {
                     self.downloads[idx].status = .failed(error.localizedDescription)
                 }
                 self.downloadTasks.removeValue(forKey: id)
-                self.statusBanner = "Download failed: \(error.localizedDescription)"
+                self.showToast("Download failed: \(error.localizedDescription)", type: .error)
             }
         }
         downloadTasks[id] = task
@@ -244,7 +244,7 @@ extension VaultViewModel {
         let pb = NSPasteboard.general
         pb.clearContents()
         pb.setString(text, forType: .string)
-        statusBanner = "Copied \(label)"
+        showToast("Copied \(label)", type: .success)
     }
 
     func copyBestStreamURL(_ item: ArchiveItem) {
@@ -254,7 +254,7 @@ extension VaultViewModel {
                 files = (try? await repo.fetchItemFiles(item.identifier)) ?? []
             }
             guard let best = ArchiveRepository.pickBestPlayableFile(files) else {
-                self.statusBanner = "No playable stream found in \(item.title)"; return
+                self.showToast("No playable stream found in \(item.title)", type: .warning); return
             }
             self.copyToClipboard(best.downloadURL, label: "stream URL")
         }
@@ -273,7 +273,7 @@ extension VaultViewModel {
                let encoded = url.absoluteString.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed),
                let schemeURL = URL(string: "iina://open?url=\(encoded)") {
                 NSWorkspace.shared.open(schemeURL)
-                statusBanner = "Opened in IINA"
+                showToast("Opened in IINA", type: .success)
                 return
             }
             let cfg = NSWorkspace.OpenConfiguration()
@@ -281,9 +281,9 @@ extension VaultViewModel {
             NSWorkspace.shared.open([url], withApplicationAt: appURL, configuration: cfg) { _, error in
                 Task { @MainActor in
                     if let error {
-                        self.statusBanner = "Failed to open \(engine.label): \(error.localizedDescription)"
+                        self.showToast("Failed to open \(engine.label): \(error.localizedDescription)", type: .error)
                     } else {
-                        self.statusBanner = "Opened in \(engine.label)"
+                        self.showToast("Opened in \(engine.label)", type: .success)
                     }
                 }
             }
@@ -297,15 +297,15 @@ extension VaultViewModel {
             proc.arguments = ["--force-window=yes", "--title=\(title)", url.absoluteString]
             do {
                 try proc.run()
-                statusBanner = "Launched \(engine.label)"
+                showToast("Launched \(engine.label)", type: .success)
             } catch {
-                statusBanner = "Failed to launch \(engine.label): \(error.localizedDescription)"
+                showToast("Failed to launch \(engine.label): \(error.localizedDescription)", type: .error)
             }
             return
         }
 
         copyToClipboard(url.absoluteString, label: "stream URL")
-        statusBanner = "\(engine.label) not installed — copied stream URL to clipboard"
+        showToast("\(engine.label) not installed — copied stream URL to clipboard", type: .warning)
     }
 
     func openInBrowser(_ url: URL) {
@@ -409,7 +409,7 @@ extension VaultViewModel {
                 files = (try? await repo.fetchItemFiles(item.identifier)) ?? []
             }
             guard let best = ArchiveRepository.pickBestPlayableFile(files) else {
-                self.statusBanner = "No playable stream in \(item.title)"; return
+                self.showToast("No playable stream in \(item.title)", type: .warning); return
             }
             let track = BucketTrack(
                 id: "t_\(UUID().uuidString)",
@@ -446,7 +446,7 @@ extension VaultViewModel {
         let active = activeBucket
         let existing = Set(active.tracks.map { $0.url })
         let fresh = tracks.filter { !existing.contains($0.url) }
-        guard !fresh.isEmpty else { statusBanner = "Already in \"\(active.name)\""; return }
+        guard !fresh.isEmpty else { showToast("Already in \"\(active.name)\"", type: .info); return }
         state.buckets = state.buckets.map { b in
             b.id == active.id ? { var c = b; c.tracks += fresh; return c }() : b
         }
@@ -474,21 +474,21 @@ extension VaultViewModel {
 
     func exportActiveBucket() {
         if let url = storage.exportBucketM3u8(activeBucket) {
-            statusBanner = "Saved M3U8 to \(url.path)"
+            showToast("Saved M3U8 to \(url.path)", type: .success)
         }
     }
 
     func importM3u(_ urlStr: String) {
         let clean = urlStr.trimmingCharacters(in: .whitespaces)
         guard !clean.isEmpty else { return }
-        statusBanner = "Importing playlist…"
+        showToast("Importing playlist…", type: .info)
         Task {
             do {
                 let tracks = try await repo.importM3uFromURL(clean)
-                if tracks.isEmpty { self.statusBanner = "No stream links found"; return }
+                if tracks.isEmpty { self.showToast("No stream links found", type: .warning); return }
                 self.state.settings.preferredM3u8URL = clean
                 self.addTracks(tracks)
-            } catch { self.statusBanner = "Import failed: \(error.localizedDescription)" }
+            } catch { self.showToast("Import failed: \(error.localizedDescription)", type: .error) }
         }
     }
 }

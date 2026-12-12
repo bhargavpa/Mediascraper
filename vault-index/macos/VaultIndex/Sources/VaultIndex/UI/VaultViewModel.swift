@@ -48,7 +48,7 @@ final class VaultViewModel: ObservableObject {
     @Published var fileCategoryFilter: FileCategory?
 
     @Published var state: PersistedState
-    @Published var statusBanner: String?
+    let toastManager = ToastStackManager()
     @Published var nowPlayingPlayer: AVPlayer?
     @Published var nowPlayingURL: URL?
     @Published var nowPlayingPlayableURL: URL?
@@ -216,7 +216,11 @@ final class VaultViewModel: ObservableObject {
     func clearRecent() { state.recentSearches = []; persist("Cleared recent searches") }
 
     func persist(_ banner: String?) {
-        if let banner { statusBanner = banner }
+        if let banner { toastManager.show(banner, type: .success) }
         storage.save(state)
+    }
+
+    func showToast(_ message: String, type: ToastNotification.ToastType = .info) {
+        toastManager.show(message, type: type)
     }
 }

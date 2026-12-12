@@ -104,17 +104,9 @@ struct RootView: View {
         }
         .animation(.easeInOut(duration: 0.35), value: vm.appTheme)
         .overlay(alignment: .bottom) {
-            if let banner = vm.statusBanner {
-                StatusToast(text: banner)
-                    .padding(.bottom, 20)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
-                    .task {
-                        try? await Task.sleep(nanoseconds: 3_200_000_000)
-                        withAnimation { vm.statusBanner = nil }
-                    }
-            }
+            ToastStackView(manager: vm.toastManager)
+                .padding(.bottom, 20)
         }
-        .animation(.spring(response: 0.4, dampingFraction: 0.85), value: vm.statusBanner)
     }
 }
 
@@ -134,18 +126,4 @@ struct ContentHost: View {
     }
 }
 
-struct StatusToast: View {
-    let text: String
-    var body: some View {
-        HStack(spacing: 10) {
-            Circle().fill(Theme.accentGradient).frame(width: 7, height: 7)
-            Text(text)
-                .font(.system(size: 12.5, weight: .medium))
-                .foregroundStyle(Theme.textPrimary)
-                .lineLimit(2)
-        }
-        .padding(.horizontal, 18).padding(.vertical, 12)
-        .glassPanel(cornerRadius: 14, strong: true)
-        .frame(maxWidth: 520)
-    }
-}
+// StatusToast has been replaced by ToastStackView (see Design/ToastStack.swift)
