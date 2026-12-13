@@ -9,13 +9,21 @@ import coil.memory.MemoryCache
 import com.vaultindex.tv.data.ArchiveRepository
 import com.vaultindex.tv.data.StreamProxyServer
 import java.io.File
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 
 class VaultApp : Application(), ImageLoaderFactory {
+
+  private val initScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
   override fun onCreate() {
     super.onCreate()
     ArchiveRepository.initCache(cacheDir)
-    StreamProxyServer.ensureStarted()
+    initScope.launch {
+      StreamProxyServer.ensureStarted()
+    }
   }
 
   override fun newImageLoader(): ImageLoader {
@@ -23,16 +31,17 @@ class VaultApp : Application(), ImageLoaderFactory {
       .okHttpClient(ArchiveRepository.httpClient)
       .memoryCache {
         MemoryCache.Builder(this)
-          .maxSizePercent(0.15)
+          .maxSizePercent(0.18)
           .build()
       }
       .diskCache {
         DiskCache.Builder()
           .directory(File(cacheDir, "poster_cache"))
-          .maxSizeBytes(48L * 1024L * 1024L)
+          .maxSizeBytes(64L * 1024L * 1024L)
           .build()
       }
-      .crossfade(false)
+      .allowRgb565(true)
+      .crossfade(160)
       .respectCacheHeaders(false)
       .build()
   }

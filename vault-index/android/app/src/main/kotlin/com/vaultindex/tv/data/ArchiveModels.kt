@@ -117,10 +117,42 @@ data class BucketTrack(
   val durationSec: Int = -1,
   val format: String = "Stream",
   val category: FileCategory = FileCategory.VIDEO,
+  val source: String = "",
   val identifier: String = "",
   val logoUrl: String = "",
   val subtitleUrls: List<String> = emptyList(),
 )
+
+enum class FolderTypeFilter(val label: String) {
+  ALL("All Types"),
+  VIDEO("Video"),
+  AUDIO("Audio"),
+  OTHER("Other"),
+}
+
+enum class FolderAudioCodecFilter(val label: String) {
+  ALL("All Audio"),
+  SURROUND_51_PLUS("5.1 / 7.1+"),
+  ATMOS_TRUEHD("Atmos / TrueHD"),
+  DTS("DTS / DTS-HD"),
+  DOLBY("Dolby DD+ / AC3"),
+  FLAC_PCM("FLAC / PCM / WAV"),
+}
+
+enum class SearchCodecPreset(val label: String, val solrBoost: String?) {
+  ANY("Any Format", null),
+  SURROUND("Atmos / DTS / 5.1", "(atmos OR dts OR dolby OR \"5.1\" OR \"7.1\" OR ac3 OR eac3)"),
+  UHD_MKV("4K / HEVC / MKV", "(matroska OR mkv OR hevc OR 2160p OR 4k OR bluray)"),
+  LOSSLESS("FLAC / WAV / 24-bit", "(flac OR \"24bit\" OR lossless OR wav OR alac)"),
+}
+
+enum class SearchEraFilter(val label: String, val solrDateFilter: String?) {
+  ALL("All Years", null),
+  Y2020_PLUS("2020+", "year:[2020 TO 2099]"),
+  Y2010S("2010s", "year:[2010 TO 2019]"),
+  Y2000S("2000s", "year:[2000 TO 2009]"),
+  CLASSIC("Classic (<2000)", "year:[1850 TO 1999]"),
+}
 
 @Serializable
 data class StreamBucket(
@@ -131,12 +163,35 @@ data class StreamBucket(
 )
 
 @Serializable
+data class MediaFolder(
+  val id: String,
+  val name: String,
+  val parentId: String? = null,
+  val tracks: List<BucketTrack> = emptyList(),
+)
+
+enum class AppThemeMode(val label: String) {
+  DARK("Cinema Obsidian (Dark)"),
+  LIGHT("Warm Paper (Light)"),
+  SYSTEM("Follow System"),
+}
+
+enum class VaultViewMode(val label: String) {
+  GRID("Grid"),
+  LIST("List"),
+  DETAILED_LIST("Detailed List"),
+}
+
+@Serializable
 data class TvSettings(
   val defaultPlayer: PlayerEngine = PlayerEngine.LIBVLC,
   val passthroughMode: AudioPassthroughMode = AudioPassthroughMode.AUTO_PASSTHROUGH,
   val preferredLanM3u8Url: String = "https://vaultindex.vercel.app/hindi-video-songs-dolby-dts.m3u8",
   val deepScrapeEnabled: Boolean = false,
   val useStreamBoosterProxy: Boolean = true,
+  val themeMode: AppThemeMode = AppThemeMode.DARK,
+  val dynamicColor: Boolean = false,
+  val viewMode: VaultViewMode = VaultViewMode.GRID,
 )
 
 data class SearchResponse(

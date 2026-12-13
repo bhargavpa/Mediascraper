@@ -7,6 +7,7 @@ androidxActivity = "1.10.1"
 androidxComposeBom = "2025.02.00"
 tvMaterial = "1.0.1"
 media3 = "1.8.0"
+media3Ffmpeg = "1.8.0+1"
 libvlc = "3.7.8"
 okhttp = "4.12.0"
 coil = "2.7.0"
@@ -35,6 +36,7 @@ androidx-media3-exoplayer = { module = "androidx.media3:media3-exoplayer", versi
 androidx-media3-ui = { module = "androidx.media3:media3-ui", version.ref = "media3" }
 androidx-media3-common = { module = "androidx.media3:media3-common", version.ref = "media3" }
 androidx-media3-datasource-okhttp = { module = "androidx.media3:media3-datasource-okhttp", version.ref = "media3" }
+jellyfin-media3-ffmpeg = { module = "org.jellyfin.media3:media3-ffmpeg-decoder", version.ref = "media3Ffmpeg" }
 libvlc-all = { module = "org.videolan.android:libvlc-all", version.ref = "libvlc" }
 
 okhttp = { module = "com.squareup.okhttp3:okhttp", version.ref = "okhttp" }

@@ -382,7 +382,7 @@ class PlayerActivity : ComponentActivity() {
                   )
                   Text(text = passthroughMode.label, color = VaultPatina, fontSize = 12.sp)
                   if (useProxy) {
-                    val hits = StreamProxyServer.cacheHits.get()
+                    val hits = StreamProxyServer.totalCacheHits()
                     Text(
                       text = if (hits > 0L) "Proxy ($hits hits)" else "Range Proxy",
                       color = VaultMuted,

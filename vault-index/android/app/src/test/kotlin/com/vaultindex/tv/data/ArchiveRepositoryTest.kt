@@ -141,4 +141,33 @@ class ArchiveRepositoryTest {
       serverThread.interrupt()
     }
   }
+
+  @Test
+  fun classifiesIsoDiscAndPrefersDirectContainerFirst() {
+    assertEquals(FileCategory.VIDEO, ArchiveRepository.classifyFileCategory("ConcertDVD.iso", "ISO Image"))
+    assertEquals(FileCategory.VIDEO, ArchiveRepository.classifyFileCategory("VTS_01_1.VOB", "DVD Video"))
+    assertEquals(FileCategory.VIDEO, ArchiveRepository.classifyFileCategory("00000.m2ts", "Unknown"))
+    assertTrue(ArchiveRepository.isDiscImageName("Movie.BluRay.ISO"))
+
+    val isoFile = ArchiveFile(
+      name = "Movie_BDMV.iso",
+      format = "ISO Image",
+      source = "original",
+      sizeBytes = 25_000_000_000L,
+      category = FileCategory.VIDEO,
+      downloadUrl = "https://archive.org/download/sample/Movie_BDMV.iso",
+    )
+    val mkvFile = ArchiveFile(
+      name = "Movie.mkv",
+      format = "Matroska",
+      source = "original",
+      sizeBytes = 6_000_000_000L,
+      width = 1920,
+      height = 1080,
+      category = FileCategory.VIDEO,
+      downloadUrl = "https://archive.org/download/sample/Movie.mkv",
+    )
+    assertEquals("Movie.mkv", ArchiveRepository.pickBestPlayableFile(listOf(isoFile, mkvFile))?.name)
+    assertEquals("Movie_BDMV.iso", ArchiveRepository.pickBestPlayableFile(listOf(isoFile))?.name)
+  }
 }

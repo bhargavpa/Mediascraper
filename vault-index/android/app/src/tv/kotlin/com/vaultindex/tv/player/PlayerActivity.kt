@@ -3,6 +3,7 @@ package com.vaultindex.tv.player
 import android.os.Bundle
 import android.view.KeyEvent
 import android.view.WindowManager
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -112,6 +113,21 @@ data class AudioTrackInfo(
   val selected: Boolean = false,
 )
 
+data class DiscTitleInfo(
+  val id: Int,
+  val name: String,
+  val durationMs: Long = 0L,
+  val isMenu: Boolean = false,
+  val selected: Boolean = false,
+)
+
+data class DiscChapterInfo(
+  val id: Int,
+  val name: String,
+  val durationMs: Long = 0L,
+  val selected: Boolean = false,
+)
+
 // ---- Codec label helpers ----
 
 private fun friendlyAudioCodec(raw: String): String {
@@ -121,7 +137,8 @@ private fun friendlyAudioCodec(raw: String): String {
     "eac3" in lc || "e-ac-3" in lc || "e_ac3" in lc -> "Dolby Digital+ (EAC3)"
     "ac3" in lc || "a_ac3" in lc || "ac-3" in lc -> "Dolby Digital (AC3)"
     "truehd" in lc || "mlp" in lc -> "Dolby TrueHD"
-    "dts-hd" in lc || "dtshd" in lc -> "DTS-HD MA"
+    "dts:x" in lc || "dtsx" in lc -> "DTS:X"
+    "dts-hd" in lc || "dtshd" in lc || "dtse" in lc -> "DTS-HD MA"
     "dts" in lc -> "DTS"
     "flac" in lc -> "FLAC"
     "opus" in lc -> "Opus"
@@ -137,7 +154,8 @@ private fun friendlyAudioCodec(raw: String): String {
 private fun friendlyVideoCodec(raw: String): String {
   val lc = raw.lowercase(Locale.ROOT)
   return when {
-    "hevc" in lc || "h265" in lc || "h.265" in lc || "hvc1" in lc -> "HEVC (H.265)"
+    "dolby-vision" in lc || "dvhe" in lc || "dvh1" in lc -> "Dolby Vision / HEVC"
+    "hevc" in lc || "h265" in lc || "h.265" in lc || "hvc1" in lc || "hev1" in lc -> "HEVC (H.265)"
     "h264" in lc || "h.264" in lc || "avc" in lc -> "H.264 (AVC)"
     "vp9" in lc -> "VP9"
     "vp8" in lc -> "VP8"
@@ -283,14 +301,21 @@ class PlayerActivity : ComponentActivity() {
     val currentTitle = queueTitles.getOrElse(currentIndex) { "Archive Stream" }
     val currentRawUrl = queueUrls.getOrElse(currentIndex) { "" }
 
-    // ---- New state: dialogs, nerd stats, audio tracks, seek bar ----
+    // ---- New state: dialogs, nerd stats, audio tracks, disc menus, seek bar ----
     var showAudioTrackDialog by remember { mutableStateOf(false) }
     var showSettingsDialog by remember { mutableStateOf(false) }
     var showPlayerDialog by remember { mutableStateOf(false) }
-    val anyDialogOpen = showAudioTrackDialog || showSettingsDialog || showPlayerDialog
+    var showDiscMenuDialog by remember { mutableStateOf(false) }
+    val anyDialogOpen = showAudioTrackDialog || showSettingsDialog || showPlayerDialog || showDiscMenuDialog
     var showNerdStats by remember { mutableStateOf(false) }
     var nerdStats by remember { mutableStateOf(NerdStats()) }
     var audioTracks by remember { mutableStateOf<List<AudioTrackInfo>>(emptyList()) }
+    var discTitles by remember { mutableStateOf<List<DiscTitleInfo>>(emptyList()) }
+    var discChapters by remember { mutableStateOf<List<DiscChapterInfo>>(emptyList()) }
+    var discMenuMode by remember { mutableStateOf(false) }
+    val isDiscMedia = remember(currentRawUrl, discTitles, discChapters) {
+      ExternalPlayerLauncher.isDiscImageUrl(currentRawUrl) || discTitles.size > 1 || discChapters.size > 1
+    }
     var seekBarFocused by remember { mutableStateOf(false) }
     var seekStepMs by remember { mutableLongStateOf(10_000L) }
     var seekOverlayText by remember { mutableStateOf("") }
@@ -377,6 +402,27 @@ class PlayerActivity : ComponentActivity() {
                 selected = t.id == curAudioId,
               )
             }
+            val rawTitles = vp.titles?.toList().orEmpty()
+            val curTitleId = runCatching { vp.title }.getOrDefault(-1)
+            discTitles = rawTitles.mapIndexed { idx, t ->
+              DiscTitleInfo(
+                id = idx,
+                name = t.name?.takeIf { it.isNotBlank() } ?: "Title ${idx + 1}",
+                durationMs = t.duration.coerceAtLeast(0L),
+                isMenu = runCatching { t.isMenu() }.getOrDefault(false),
+                selected = idx == curTitleId,
+              )
+            }
+            val rawChapters = if (curTitleId >= 0) runCatching { vp.getChapters(curTitleId)?.toList().orEmpty() }.getOrDefault(emptyList()) else emptyList()
+            val curChapterId = runCatching { vp.chapter }.getOrDefault(-1)
+            discChapters = rawChapters.mapIndexed { idx, c ->
+              DiscChapterInfo(
+                id = idx,
+                name = c.name?.takeIf { it.isNotBlank() } ?: "Chapter ${idx + 1}",
+                durationMs = c.duration.coerceAtLeast(0L),
+                selected = idx == curChapterId,
+              )
+            }
           }
           delay(1000)
         }
@@ -418,7 +464,7 @@ class PlayerActivity : ComponentActivity() {
     DisposableEffect(Unit) {
       keyDispatchHandler = { event ->
         // When any dialog is open, don't intercept keys — let Compose handle D-pad focus
-        if (showAudioTrackDialog || showSettingsDialog || showPlayerDialog) {
+        if (showAudioTrackDialog || showSettingsDialog || showPlayerDialog || showDiscMenuDialog) {
           false
         } else {
         val code = event.keyCode
@@ -432,6 +478,30 @@ class PlayerActivity : ComponentActivity() {
             }
           }
           KeyEvent.ACTION_DOWN -> {
+            if (discMenuMode && !hudVisible && activeEngine == PlayerEngine.LIBVLC) {
+              val navAction = when (code) {
+                KeyEvent.KEYCODE_DPAD_UP -> MediaPlayer.Navigate.Up
+                KeyEvent.KEYCODE_DPAD_DOWN -> MediaPlayer.Navigate.Down
+                KeyEvent.KEYCODE_DPAD_LEFT -> MediaPlayer.Navigate.Left
+                KeyEvent.KEYCODE_DPAD_RIGHT -> MediaPlayer.Navigate.Right
+                KeyEvent.KEYCODE_DPAD_CENTER,
+                KeyEvent.KEYCODE_ENTER -> MediaPlayer.Navigate.Activate
+                else -> -1
+              }
+              if (navAction >= 0) {
+                controls.navigateDisc(navAction)
+                swallowNextUpKeyCode = code
+                true
+              } else if (code == KeyEvent.KEYCODE_MENU) {
+                discMenuMode = false
+                hudVisible = true
+                hudActivityTick += 1
+                swallowNextUpKeyCode = code
+                true
+              } else {
+                false
+              }
+            } else {
             when (code) {
               KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> {
                 if (event.repeatCount == 0) {
@@ -541,6 +611,7 @@ class PlayerActivity : ComponentActivity() {
               }
               else -> false
             }
+            } // end else (not disc menu mode)
           }
           else -> false
         }
@@ -551,10 +622,15 @@ class PlayerActivity : ComponentActivity() {
 
     BackHandler {
       when {
-        showAudioTrackDialog || showSettingsDialog || showPlayerDialog -> {
+        showAudioTrackDialog || showSettingsDialog || showPlayerDialog || showDiscMenuDialog -> {
           showAudioTrackDialog = false
           showSettingsDialog = false
           showPlayerDialog = false
+          showDiscMenuDialog = false
+        }
+        discMenuMode -> {
+          discMenuMode = false
+          hudVisible = true
         }
         hudVisible && !isAudio -> hudVisible = false
         else -> onExit()
@@ -589,7 +665,11 @@ class PlayerActivity : ComponentActivity() {
             if (audioLabel.isNotBlank()) audioInfo = audioLabel
           },
           onError = { msg ->
-            statusNote = msg
+            statusNote = if (ExternalPlayerLauncher.isDiscImageUrl(currentRawUrl)) {
+              "$msg · Use Player → VLC or Kodi for full ISO/DVD menu support"
+            } else {
+              msg
+            }
             hudVisible = true
           },
           onEnded = {
@@ -691,7 +771,7 @@ class PlayerActivity : ComponentActivity() {
               fontFamily = FontFamily.Monospace,
             )
             if (useProxy) {
-              val hits = StreamProxyServer.cacheHits.get()
+              val hits = StreamProxyServer.totalCacheHits()
               Text(text = "Proxy: $hits cache hits", color = VaultMuted, fontSize = 11.sp, fontFamily = FontFamily.Monospace)
             }
           }
@@ -712,6 +792,25 @@ class PlayerActivity : ComponentActivity() {
             color = VaultIvory,
             fontSize = 20.sp,
             fontWeight = FontWeight.Bold,
+          )
+        }
+      }
+
+      if (discMenuMode && !hudVisible) {
+        Box(
+          modifier = Modifier
+            .align(Alignment.BottomEnd)
+            .padding(18.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .background(Color.Black.copy(alpha = 0.78f))
+            .border(1.dp, VaultAmber, RoundedCornerShape(8.dp))
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+        ) {
+          Text(
+            text = "Disc Menu Mode · D-Pad navigates · MENU / Back for HUD",
+            color = VaultAmber,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
           )
         }
       }
@@ -899,6 +998,21 @@ class PlayerActivity : ComponentActivity() {
                   Text(lbl, maxLines = 1)
                 }
 
+                if (activeEngine == PlayerEngine.LIBVLC && isDiscMedia) {
+                  OutlinedButton(
+                    onClick = {
+                      discMenuMode = true
+                      hudVisible = false
+                      Toast.makeText(this@PlayerActivity, "Disc Menu Mode: D-Pad navigates · MENU/Back for HUD", Toast.LENGTH_SHORT).show()
+                    },
+                  ) { Text("Menu Nav", maxLines = 1) }
+                  OutlinedButton(onClick = { hudActivityTick += 1; showDiscMenuDialog = true }) {
+                    val curCh = discChapters.indexOfFirst { it.selected }
+                    val lbl = if (curCh >= 0 && discChapters.isNotEmpty()) "Ch ${curCh + 1}/${discChapters.size}" else "Titles/Ch"
+                    Text(lbl, maxLines = 1)
+                  }
+                }
+
                 OutlinedButton(onClick = { hudActivityTick += 1; showPlayerDialog = true }) {
                   Text(if (activeEngine == PlayerEngine.LIBVLC) "LibVLC" else "ExoPlayer", maxLines = 1)
                 }
@@ -926,7 +1040,11 @@ class PlayerActivity : ComponentActivity() {
               LaunchedEffect(idx) { if (track.selected) runCatching { focusReq.requestFocus() } }
               Button(
                 onClick = {
-                  if (activeEngine == PlayerEngine.LIBVLC) activeVlcPlayer?.setAudioTrack(track.id) else controls.cycleAudio()
+                  if (activeEngine == PlayerEngine.LIBVLC) {
+                    activeVlcPlayer?.setAudioTrack(track.id)
+                  } else {
+                    VaultMediaCore.selectExoAudioTrack(activeExoPlayer, track.id)
+                  }
                   showAudioTrackDialog = false
                 },
                 modifier = Modifier.fillMaxWidth().focusRequester(focusReq),
@@ -946,6 +1064,59 @@ class PlayerActivity : ComponentActivity() {
                 }
               }
               if (idx < audioTracks.lastIndex) Spacer(modifier = Modifier.height(6.dp))
+            }
+          }
+        }
+      }
+
+      // ==== DISC TITLES & CHAPTERS DIALOG ====
+      if (showDiscMenuDialog) {
+        DialogOverlay(title = "Disc Titles & Chapters", onDismiss = { showDiscMenuDialog = false }) {
+          if (discTitles.isEmpty() && discChapters.isEmpty()) {
+            Text(
+              "No disc titles/chapters reported yet. Try External → VLC or Kodi if this ISO needs full menu navigation.",
+              color = VaultMuted,
+              fontSize = 13.sp,
+            )
+          } else {
+            if (discTitles.isNotEmpty()) {
+              Text("Titles (${discTitles.size})", color = VaultPatina, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+              Spacer(modifier = Modifier.height(4.dp))
+              discTitles.forEach { t ->
+                Button(
+                  onClick = { controls.selectTitle(t.id); showDiscMenuDialog = false },
+                  modifier = Modifier.fillMaxWidth(),
+                  colors = ButtonDefaults.colors(
+                    containerColor = if (t.selected) VaultVermilion else VaultBgElevated,
+                    contentColor = VaultIvory,
+                    focusedContainerColor = VaultVermilionBright,
+                  ),
+                ) {
+                  Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    val tag = if (t.isMenu) " [Menu]" else ""
+                    Text("${t.name}$tag", fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    if (t.durationMs > 0L) Text(VaultMediaCore.formatMs(t.durationMs), fontSize = 12.sp, color = VaultMuted)
+                  }
+                }
+                Spacer(modifier = Modifier.height(4.dp))
+              }
+            }
+            if (discChapters.isNotEmpty()) {
+              Spacer(modifier = Modifier.height(8.dp))
+              Text("Chapters (${discChapters.size})", color = VaultAmber, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+              Spacer(modifier = Modifier.height(4.dp))
+              discChapters.forEach { c ->
+                OutlinedButton(
+                  onClick = { controls.selectChapter(c.id); showDiscMenuDialog = false },
+                  modifier = Modifier.fillMaxWidth(),
+                ) {
+                  Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text(c.name, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                    if (c.durationMs > 0L) Text(VaultMediaCore.formatMs(c.durationMs), fontSize = 12.sp, color = VaultMuted)
+                  }
+                }
+                Spacer(modifier = Modifier.height(4.dp))
+              }
             }
           }
         }

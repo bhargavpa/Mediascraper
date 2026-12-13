@@ -41,7 +41,13 @@ object ArchiveRepository {
 
   private const val SEARCH_CACHE_TTL_MS = 10 * 60 * 1000L
 
-  private data class SearchCacheKey(val query: String, val scope: MediaScope, val deepScrape: Boolean)
+  private data class SearchCacheKey(
+    val query: String,
+    val scope: MediaScope,
+    val deepScrape: Boolean,
+    val codecPreset: SearchCodecPreset = SearchCodecPreset.ANY,
+    val eraFilter: SearchEraFilter = SearchEraFilter.ALL,
+  )
   private data class CachedSearch(val numFound: Long, val items: List<ArchiveItem>, val cachedAtMs: Long)
 
   private val json = Json { ignoreUnknownKeys = true; isLenient = true }
@@ -88,9 +94,15 @@ object ArchiveRepository {
   private val searchCache = ConcurrentHashMap<SearchCacheKey, CachedSearch>()
 
   private val hqVideoFormats = setOf(
-    "Matroska", "h.264 HD", "h.264", "MPEG4", "MPEG2", "QuickTime",
+    "Matroska", "h.264 HD", "h.264", "MPEG4", "MPEG2", "MPEG-TS", "QuickTime",
     "AVI", "WebM", "Motion JPEG", "Apple ProRes", "DV", "Cinepack",
+    "DVD Video", "DVD", "Blu-ray", "ISO Image",
   )
+
+  fun isDiscImageName(name: String): Boolean {
+    val clean = name.substringBefore('?').lowercase(Locale.ROOT)
+    return clean.endsWith(".iso") || clean.endsWith(".img")
+  }
 
   private val losslessAudioFormats = setOf(
     "24bit Flac", "FLAC", "Flac", "WAVE", "Shorten", "SHN", "Apple Lossless", "AIFF", "APE", "WavPack",
@@ -160,6 +172,8 @@ object ArchiveRepository {
     scope: MediaScope,
     sortMode: SortMode,
     deepScrape: Boolean,
+    codecPreset: SearchCodecPreset = SearchCodecPreset.ANY,
+    eraFilter: SearchEraFilter = SearchEraFilter.ALL,
     forceRefresh: Boolean = false,
   ): SearchResponse = withContext(Dispatchers.IO) {
     val startNs = System.nanoTime()
@@ -177,7 +191,7 @@ object ArchiveRepository {
       )
     }
 
-    val cacheKey = SearchCacheKey(trimmed.lowercase(Locale.ROOT), scope, deepScrape)
+    val cacheKey = SearchCacheKey(trimmed.lowercase(Locale.ROOT), scope, deepScrape, codecPreset, eraFilter)
     if (!forceRefresh) {
       val cached = searchCache[cacheKey]
       if (cached != null && System.currentTimeMillis() - cached.cachedAtMs < SEARCH_CACHE_TTL_MS) {
@@ -191,7 +205,10 @@ object ArchiveRepository {
     val nonYearTokens = tokens.filter { !Regex("^(18|19|20)\\d{2}$").matches(it) }
     val yearTokens = tokens.filter { Regex("^(18|19|20)\\d{2}$").matches(it) }
     val titleTokens = nonYearTokens.ifEmpty { tokens }
-    val scopeFilter = scope.solrFilter?.let { " AND $it" } ?: ""
+    val scopeBaseFilter = scope.solrFilter?.let { " AND $it" } ?: ""
+    val eraSolr = eraFilter.solrDateFilter?.let { " AND $it" } ?: ""
+    val codecSolr = codecPreset.solrBoost?.let { " AND $it" } ?: ""
+    val scopeFilter = "$scopeBaseFilter$eraSolr$codecSolr"
 
     val queries = mutableListOf<Pair<String, String?>>()
     if (titleTokens.isEmpty() || hasAdvancedOperators(trimmed)) {
@@ -217,7 +234,7 @@ object ArchiveRepository {
 
       val jobs = queries.map { (q, sort) ->
         async {
-          runCatching { executeAdvancedSearch(q, rowsCount, sort, includeDescription = deepScrape) }.getOrNull()
+          runCatching { executeAdvancedSearch(q, rowsCount, sort, includeDescription = deepScrape, scoreQuery = trimmed) }.getOrNull()
         }
       }
       jobs.awaitAll().forEach { res ->
@@ -225,17 +242,17 @@ object ArchiveRepository {
           maxFound = max(maxFound, res.first)
           res.second.forEach { doc ->
             if (!merged.containsKey(doc.identifier)) {
-              merged[doc.identifier] = scoreItem(doc, trimmed)
+              merged[doc.identifier] = if (doc.score.total > 0.0) doc else scoreItem(doc, trimmed)
             }
           }
         }
       }
 
       if (merged.isEmpty()) {
-        val fallback = executeAdvancedSearch("($trimmed)$scopeFilter", 32, "downloads desc", includeDescription = deepScrape)
+        val fallback = executeAdvancedSearch("($trimmed)$scopeBaseFilter$eraSolr", 32, "downloads desc", includeDescription = deepScrape, scoreQuery = trimmed)
         maxFound = max(maxFound, fallback.first)
         fallback.second.forEach { doc ->
-          merged[doc.identifier] = scoreItem(doc, trimmed)
+          merged[doc.identifier] = if (doc.score.total > 0.0) doc else scoreItem(doc, trimmed)
         }
       }
 
@@ -252,13 +269,13 @@ object ArchiveRepository {
     val merged = LinkedHashMap<String, ArchiveItem>()
     var maxFound = 0L
     queries.map { (q, sort) ->
-      async { runCatching { executeAdvancedSearch(q, if (deepScrape) 50 else 36, sort, includeDescription = deepScrape) }.getOrNull() }
+      async { runCatching { executeAdvancedSearch(q, if (deepScrape) 50 else 36, sort, includeDescription = deepScrape, scoreQuery = trimmed) }.getOrNull() }
     }.awaitAll().forEach { res ->
       if (res != null) {
         maxFound = max(maxFound, res.first)
         res.second.forEach { doc ->
           if (!merged.containsKey(doc.identifier)) {
-            merged[doc.identifier] = scoreItem(doc, trimmed)
+            merged[doc.identifier] = if (doc.score.total > 0.0) doc else scoreItem(doc, trimmed)
           }
         }
       }
@@ -278,6 +295,7 @@ object ArchiveRepository {
     rows: Int,
     sort: String?,
     includeDescription: Boolean = false,
+    scoreQuery: String = q,
   ): Pair<Long, List<ArchiveItem>> {
     val fields = buildList {
       addAll(
@@ -306,6 +324,8 @@ object ArchiveRepository {
           if (!resp.isSuccessful) throw IOException("Archive.org HTTP ${resp.code}")
           resp.body?.string() ?: throw IOException("Empty Archive.org response")
         }
+
+        RustVaultCore.parseSearchDocs(body, scoreQuery)?.let { return it }
 
         val root = json.parseToJsonElement(body).jsonObject
         val responseObj = root["response"]?.jsonObject ?: return 0L to emptyList()
@@ -389,6 +409,13 @@ object ArchiveRepository {
         resp.body?.string() ?: throw IOException("Empty metadata response")
       }
 
+      RustVaultCore.parseMetadataFiles(body, identifier)?.let { rustRes ->
+        val parsed = rustRes.getOrThrow()
+        metadataCache[identifier] = parsed
+        deferred.complete(parsed)
+        return@withContext parsed
+      }
+
       val root = json.parseToJsonElement(body).jsonObject
       if (root["is_dark"]?.jsonPrimitive?.contentOrNull == "true") {
         throw IOException("Item is unavailable/dark on Archive.org")
@@ -444,7 +471,12 @@ object ArchiveRepository {
     return candidates.maxByOrNull { f ->
       var s = 0.0
       if (f.source == "original") s += 35.0
-      if (Regex("\\.(mp4|mpeg4|mkv|webm|m4v|mov|avi|mpg|mpeg|flac|mp3|ogg|oga|m4a|wav)$", RegexOption.IGNORE_CASE).containsMatchIn(f.name)) s += 28.0
+      if (isDiscImageName(f.name)) {
+        // Disc images need libdvdnav/libbluray or VLC/Kodi; prefer direct video containers when present
+        s -= 18.0
+      } else if (Regex("\\.(mp4|mpeg4|mkv|webm|m4v|mov|avi|mpg|mpeg|vob|m2ts|mts|ts|flac|mp3|ogg|oga|m4a|wav)$", RegexOption.IGNORE_CASE).containsMatchIn(f.name)) {
+        s += 28.0
+      }
       if (hqVideoFormats.contains(f.format) || losslessAudioFormats.contains(f.format)) s += 20.0
       if (f.format in setOf("Matroska", "h.264 HD", "MPEG4", "24bit Flac", "Flac", "FLAC")) s += 16.0
       if (f.width > 0 && f.height > 0) s += min(35.0, (f.width * f.height) / 10_000.0)
@@ -470,6 +502,7 @@ object ArchiveRepository {
   }
 
   fun parseM3u(text: String): List<BucketTrack> {
+    RustVaultCore.parseM3u(text)?.let { return it }
     val lines = text.lines().map { it.trim() }.filter { it.isNotEmpty() }
     val tracks = mutableListOf<BucketTrack>()
     var pendingTitle = ""
@@ -611,22 +644,22 @@ object ArchiveRepository {
     return doc.copy(score = breakdown)
   }
 
-  private fun classifyFileCategory(name: String, format: String): FileCategory {
+  fun classifyFileCategory(name: String, format: String): FileCategory {
     val ext = name.substringAfterLast('.', "").lowercase(Locale.ROOT)
     if (subtitleFormats.contains(format) || ext in setOf("srt", "vtt", "ass", "ssa", "sub")) {
       return FileCategory.SUBTITLES
     }
-    if (metadataFormats.contains(format) || ext in setOf("xml", "sqlite", "torrent", "mrc")) {
-      return FileCategory.METADATA
-    }
-    if (hqVideoFormats.contains(format) || ext in setOf("mp4", "mpeg4", "mkv", "avi", "mov", "ogv", "webm", "mpg", "mpeg", "m4v", "flv", "wmv")) {
+    if (hqVideoFormats.contains(format) || ext in setOf("mp4", "mpeg4", "mkv", "avi", "mov", "ogv", "webm", "mpg", "mpeg", "m4v", "flv", "wmv", "vob", "m2ts", "mts", "ts", "iso", "img")) {
       return FileCategory.VIDEO
     }
-    if (losslessAudioFormats.contains(format) || stdAudioFormats.contains(format) || ext in setOf("flac", "mp3", "ogg", "oga", "wav", "m4a", "aac", "shn", "ape", "opus", "aiff")) {
+    if (losslessAudioFormats.contains(format) || stdAudioFormats.contains(format) || ext in setOf("flac", "mp3", "ogg", "oga", "wav", "m4a", "aac", "shn", "ape", "opus", "aiff", "dts", "dtshd", "ac3", "eac3", "mka")) {
       return FileCategory.AUDIO
     }
     if (ext in setOf("jpg", "jpeg", "png", "webp", "gif", "tif", "tiff", "bmp", "jp2") || format.contains("JPEG") || format.contains("PNG")) {
       return FileCategory.IMAGES
+    }
+    if (metadataFormats.contains(format) || ext in setOf("xml", "sqlite", "torrent", "mrc")) {
+      return FileCategory.METADATA
     }
     return FileCategory.DOCS_ARCHIVES
   }

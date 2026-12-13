@@ -2,7 +2,9 @@ package com.vaultindex.tv.player
 
 import android.content.Context
 import android.content.Intent
+import android.media.AudioDeviceInfo
 import android.media.AudioFormat
+import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
 import android.view.ViewGroup
@@ -28,6 +30,7 @@ import androidx.media3.common.MediaMetadata
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.Tracks
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.okhttp.OkHttpDataSource
@@ -37,6 +40,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.audio.AudioCapabilities
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
+import androidx.media3.exoplayer.mediacodec.MediaCodecSelector
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
@@ -59,6 +63,9 @@ data class VaultPlayerControls(
   val seekToMs: (Long) -> Unit = {},
   val cycleAudio: () -> Unit = {},
   val toggleSubs: () -> Unit = {},
+  val navigateDisc: (Int) -> Unit = {},
+  val selectTitle: (Int) -> Unit = {},
+  val selectChapter: (Int) -> Unit = {},
   val positionMs: () -> Long = { 0L },
 )
 
@@ -85,6 +92,20 @@ object VaultMediaCore {
   const val EXTRA_QUEUE_URLS = "queue_urls"
   const val EXTRA_QUEUE_TITLES = "queue_titles"
   const val EXTRA_QUEUE_INDEX = "queue_index"
+  const val EXTRA_QUEUE_KEY = "queue_key"
+
+  private val queueLock = Any()
+  private val inMemoryQueues = object : LinkedHashMap<String, Pair<List<String>, List<String>>>(8, 0.75f, true) {
+    override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Pair<List<String>, List<String>>>?): Boolean = size > 8
+  }
+  private var queueSeq = 0L
+
+  fun registerQueue(urls: List<String>, titles: List<String>): String = synchronized(queueLock) {
+    queueSeq += 1L
+    val key = "q_${System.currentTimeMillis()}_$queueSeq"
+    inMemoryQueues[key] = urls.toList() to titles.toList()
+    key
+  }
 
   fun parseSession(intent: Intent): VaultPlayerSession? {
     val streamUrl = intent.getStringExtra(EXTRA_URL).orEmpty()
@@ -92,8 +113,14 @@ object VaultMediaCore {
     val streamTitle = intent.getStringExtra(EXTRA_TITLE).orEmpty().ifBlank { "Archive Stream" }
     val isAudio = intent.getBooleanExtra(EXTRA_IS_AUDIO, false)
     val subUrls = intent.getStringArrayListExtra(EXTRA_SUBTITLES) ?: arrayListOf()
-    val queueUrls = intent.getStringArrayListExtra(EXTRA_QUEUE_URLS) ?: arrayListOf(streamUrl)
-    val queueTitles = intent.getStringArrayListExtra(EXTRA_QUEUE_TITLES) ?: arrayListOf(streamTitle)
+    val queueKey = intent.getStringExtra(EXTRA_QUEUE_KEY)
+    val inMem = if (!queueKey.isNullOrBlank()) synchronized(queueLock) { inMemoryQueues[queueKey] } else null
+    val queueUrls = inMem?.first?.ifEmpty { null }
+      ?: intent.getStringArrayListExtra(EXTRA_QUEUE_URLS)?.ifEmpty { null }
+      ?: arrayListOf(streamUrl)
+    val queueTitles = inMem?.second?.ifEmpty { null }
+      ?: intent.getStringArrayListExtra(EXTRA_QUEUE_TITLES)?.ifEmpty { null }
+      ?: arrayListOf(streamTitle)
     val startIndex = intent.getIntExtra(EXTRA_QUEUE_INDEX, 0).coerceIn(0, (queueUrls.size - 1).coerceAtLeast(0))
     val useProxy = intent.getBooleanExtra(EXTRA_USE_PROXY, true)
 
@@ -135,6 +162,101 @@ object VaultMediaCore {
     }
   }.toIntArray()
 
+  private val dvFallbackMediaCodecSelector = MediaCodecSelector { mimeType, requiresSecureDecoder, requiresTunnelingDecoder ->
+    val primary = MediaCodecSelector.DEFAULT.getDecoderInfos(
+      mimeType,
+      requiresSecureDecoder,
+      requiresTunnelingDecoder,
+    )
+    if (primary.isEmpty() && mimeType.equals(MimeTypes.VIDEO_DOLBY_VISION, ignoreCase = true)) {
+      // Fallback to HEVC/HDR10 hardware decoder when a TV stick lacks a native Dolby Vision decoder
+      MediaCodecSelector.DEFAULT.getDecoderInfos(
+        MimeTypes.VIDEO_H265,
+        requiresSecureDecoder,
+        requiresTunnelingDecoder,
+      )
+    } else {
+      primary
+    }
+  }
+
+  fun hasSurroundPassthroughSink(context: Context): Boolean {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) return false
+    val am = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return false
+    val digitalEncodings = setOf(
+      AudioFormat.ENCODING_AC3,
+      AudioFormat.ENCODING_E_AC3,
+      AudioFormat.ENCODING_DTS,
+      AudioFormat.ENCODING_DTS_HD,
+    ) + buildList {
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) add(AudioFormat.ENCODING_E_AC3_JOC)
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) add(AudioFormat.ENCODING_DOLBY_TRUEHD)
+    }
+    return am.getDevices(AudioManager.GET_DEVICES_OUTPUTS).any { dev ->
+      val isHdmiOrOptical = dev.type == AudioDeviceInfo.TYPE_HDMI ||
+        dev.type == AudioDeviceInfo.TYPE_HDMI_ARC ||
+        dev.type == AudioDeviceInfo.TYPE_LINE_DIGITAL ||
+        (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && dev.type == AudioDeviceInfo.TYPE_HDMI_EARC)
+      isHdmiOrOptical && dev.encodings.any { it in digitalEncodings }
+    }
+  }
+
+  fun selectExoAudioTrack(player: ExoPlayer?, flatTrackIndex: Int) {
+    val p = player ?: return
+    var cursor = 0
+    for (g in p.currentTracks.groups) {
+      if (g.type == C.TRACK_TYPE_AUDIO) {
+        for (i in 0 until g.length) {
+          if (cursor == flatTrackIndex) {
+            p.trackSelectionParameters = p.trackSelectionParameters
+              .buildUpon()
+              .setOverrideForType(TrackSelectionOverride(g.mediaTrackGroup, i))
+              .build()
+            return
+          }
+          cursor++
+        }
+      }
+    }
+  }
+
+  fun cycleExoAudioTrack(context: Context, player: ExoPlayer?) {
+    val p = player ?: return
+    val entries = mutableListOf<Triple<androidx.media3.common.TrackGroup, Int, String>>()
+    var selectedFlatIdx = -1
+    var cursor = 0
+    for (g in p.currentTracks.groups) {
+      if (g.type == C.TRACK_TYPE_AUDIO) {
+        for (i in 0 until g.length) {
+          if (g.isTrackSelected(i)) selectedFlatIdx = cursor
+          val fmt = g.getTrackFormat(i)
+          val lang = fmt.language?.uppercase(Locale.ROOT).orEmpty()
+          val mime = fmt.sampleMimeType?.substringAfter('/')?.uppercase(Locale.ROOT).orEmpty()
+          val ch = if (fmt.channelCount > 0) "${fmt.channelCount}ch" else ""
+          val lbl = listOfNotNull(
+            fmt.label?.takeIf { it.isNotBlank() } ?: lang.takeIf { it.isNotBlank() },
+            mime.takeIf { it.isNotBlank() },
+            ch.takeIf { it.isNotBlank() },
+          ).joinToString(" · ").ifBlank { "Track ${cursor + 1}" }
+          entries.add(Triple(g.mediaTrackGroup, i, lbl))
+          cursor++
+        }
+      }
+    }
+    if (entries.size <= 1) {
+      val msg = entries.firstOrNull()?.third ?: "No selectable audio tracks found"
+      Toast.makeText(context, "Audio: $msg", Toast.LENGTH_SHORT).show()
+      return
+    }
+    val nextIdx = (selectedFlatIdx + 1) % entries.size
+    val (group, trackInGroup, label) = entries[nextIdx]
+    p.trackSelectionParameters = p.trackSelectionParameters
+      .buildUpon()
+      .setOverrideForType(TrackSelectionOverride(group, trackInGroup))
+      .build()
+    Toast.makeText(context, "Audio: $label", Toast.LENGTH_SHORT).show()
+  }
+
   fun buildExoPlayer(context: Context, passthroughMode: AudioPassthroughMode): ExoPlayer {
     val renderersFactory = object : DefaultRenderersFactory(context) {
       override fun buildAudioSink(
@@ -159,7 +281,10 @@ object VaultMediaCore {
         }
         return builder.build()
       }
-    }.setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER)
+    }
+      .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
+      .setEnableDecoderFallback(true)
+      .setMediaCodecSelector(dvFallbackMediaCodecSelector)
 
     val loadControl = DefaultLoadControl.Builder()
       .setBufferDurationsMs(15_000, 60_000, 1_500, 3_000)
@@ -167,7 +292,7 @@ object VaultMediaCore {
       .build()
 
     val dataSourceFactory = OkHttpDataSource.Factory(StreamProxyServer.streamingHttpClient)
-      .setUserAgent("VaultIndex/2.1")
+      .setUserAgent("VaultIndex/2.3")
 
     val audioAttrs = AudioAttributes.Builder()
       .setUsage(C.USAGE_MEDIA)
@@ -181,23 +306,35 @@ object VaultMediaCore {
       .setHandleAudioBecomingNoisy(true)
       .setSeekBackIncrementMs(15_000L)
       .setSeekForwardIncrementMs(15_000L)
-      .build()
+      .build().apply {
+        trackSelectionParameters = trackSelectionParameters
+          .buildUpon()
+          .setMaxAudioChannelCount(8)
+          .build()
+      }
   }
 
   fun createLibVlc(context: Context, passthroughMode: AudioPassthroughMode): LibVLC {
+    val spdifEnabled = when (passthroughMode) {
+      AudioPassthroughMode.PCM_STEREO -> false
+      AudioPassthroughMode.FORCE_PASSTHROUGH -> true
+      AudioPassthroughMode.AUTO_PASSTHROUGH -> hasSurroundPassthroughSink(context)
+    }
     val args = arrayListOf(
-      "--no-drop-late-frames",
-      "--no-skip-frames",
+      "--drop-late-frames",
+      "--skip-frames",
       "--http-reconnect",
-      "--network-caching=1200",
-      "--file-caching=1200",
-      "--live-caching=1200",
+      "--network-caching=3500",
+      "--file-caching=2500",
+      "--live-caching=2500",
+      "--avcodec-threads=4",
+      "--avcodec-hw=any",
       "--aout=android_audiotrack",
       "--audio-time-stretch",
-      if (passthroughMode == AudioPassthroughMode.PCM_STEREO) "--no-spdif" else "--spdif",
+      if (spdifEnabled) "--spdif" else "--no-spdif",
     )
     return LibVLC(context, args).apply {
-      setUserAgent("VaultIndex", "VaultIndex/2.1")
+      setUserAgent("VaultIndex", "VaultIndex/2.3")
     }
   }
 
@@ -237,9 +374,16 @@ object VaultMediaCore {
     onSavePosition: (String, Long) -> Unit,
   ) {
     val libVlc = remember(passthroughMode) { createLibVlc(context, passthroughMode) }
+    val vlcDigitalOut = remember(passthroughMode, context) {
+      when (passthroughMode) {
+        AudioPassthroughMode.PCM_STEREO -> false
+        AudioPassthroughMode.FORCE_PASSTHROUGH -> true
+        AudioPassthroughMode.AUTO_PASSTHROUGH -> hasSurroundPassthroughSink(context)
+      }
+    }
     val vlcPlayer = remember(libVlc) {
       MediaPlayer(libVlc).apply {
-        setAudioDigitalOutputEnabled(passthroughMode != AudioPassthroughMode.PCM_STEREO)
+        setAudioDigitalOutputEnabled(vlcDigitalOut)
         if (passthroughMode == AudioPassthroughMode.FORCE_PASSTHROUGH) {
           forceAudioDigitalEncodings(buildDigitalEncodings())
         }
@@ -349,6 +493,9 @@ object VaultMediaCore {
               Toast.makeText(context, "Subs: ${next.name}", Toast.LENGTH_SHORT).show()
             }
           },
+          navigateDisc = { direction -> runCatching { vlcPlayer.navigate(direction) } },
+          selectTitle = { titleIndex -> runCatching { vlcPlayer.title = titleIndex } },
+          selectChapter = { chapterIndex -> runCatching { vlcPlayer.chapter = chapterIndex } },
           positionMs = { vlcPlayer.time.coerceAtLeast(0L) },
         ),
       )
@@ -369,7 +516,7 @@ object VaultMediaCore {
       val playbackUrl = if (useProxy) StreamProxyServer.localStreamUrl(rawUrl) else rawUrl
       val media = Media(libVlc, Uri.parse(playbackUrl)).apply {
         setHWDecoderEnabled(true, false)
-        addOption(":network-caching=1200")
+        addOption(":network-caching=3500")
         if (subtitlesEnabled) {
           subtitleUrls.forEach { sUrl ->
             addSlave(IMedia.Slave(IMedia.Slave.Type.Subtitle, 4, sUrl))
@@ -536,7 +683,7 @@ object VaultMediaCore {
             player.seekTo(clamped)
           },
           cycleAudio = {
-            Toast.makeText(context, "Switch to LibVLC for multi-track MKV audio selection", Toast.LENGTH_SHORT).show()
+            cycleExoAudioTrack(context, player)
           },
           toggleSubs = {
             player.trackSelectionParameters = player.trackSelectionParameters

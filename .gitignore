@@ -20,3 +20,7 @@ vaultindex-direct/
 **/android/**/.cxx/
 **/android/**/build/
 **/android/**/*.iml
+
+# Rust build outputs & Office lock files
+**/rust/**/target/
+**/~$*

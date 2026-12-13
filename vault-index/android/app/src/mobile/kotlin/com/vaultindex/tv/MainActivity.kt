@@ -2,13 +2,21 @@ package com.vaultindex.tv
 
 import android.app.Activity
 import android.content.Intent
+import android.graphics.Color
 import android.os.Bundle
 import android.speech.RecognizerIntent
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.vaultindex.tv.data.AppThemeMode
 import com.vaultindex.tv.ui.MainMobileApp
 import com.vaultindex.tv.ui.TvNavSection
 import com.vaultindex.tv.ui.VaultViewModel
@@ -30,9 +38,30 @@ class MainActivity : ComponentActivity() {
   }
 
   override fun onCreate(savedInstanceState: Bundle?) {
+    enableEdgeToEdge()
     super.onCreate(savedInstanceState)
     setContent {
-      VaultTVTheme {
+      val ui by viewModel.ui.collectAsStateWithLifecycle()
+      val settings = ui.persisted.settings
+      val isDark = when (settings.themeMode) {
+        AppThemeMode.DARK -> true
+        AppThemeMode.LIGHT -> false
+        AppThemeMode.SYSTEM -> isSystemInDarkTheme()
+      }
+
+      LaunchedEffect(isDark) {
+        val barStyle = if (isDark) {
+          SystemBarStyle.dark(Color.TRANSPARENT)
+        } else {
+          SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+        }
+        enableEdgeToEdge(statusBarStyle = barStyle, navigationBarStyle = barStyle)
+      }
+
+      VaultTVTheme(
+        themeMode = settings.themeMode,
+        dynamicColor = settings.dynamicColor,
+      ) {
         MainMobileApp(
           viewModel = viewModel,
           onVoiceSearch = { triggerVoiceSearch() },

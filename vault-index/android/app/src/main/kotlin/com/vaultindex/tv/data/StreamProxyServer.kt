@@ -102,7 +102,17 @@ object StreamProxyServer {
   @Volatile
   private var boundPort: Int = -1
 
+  fun totalCacheHits(): Long = if (RustVaultCore.isAvailable) RustVaultCore.proxyStats().first else cacheHits.get()
+
   fun ensureStarted(): Int {
+    if (RustVaultCore.isAvailable) {
+      if (boundPort > 0) return boundPort
+      val rustPort = RustVaultCore.startProxy()
+      if (rustPort > 0) {
+        boundPort = rustPort
+        return rustPort
+      }
+    }
     if (boundPort > 0 && serverSocket?.isClosed == false) return boundPort
     synchronized(this) {
       if (boundPort > 0 && serverSocket?.isClosed == false) return boundPort
@@ -128,11 +138,18 @@ object StreamProxyServer {
   fun publishLocalPlaylist(slug: String, m3u8Content: String): String {
     val port = ensureStarted()
     val cleanSlug = slug.replace(Regex("[^a-zA-Z0-9_-]"), "-").ifBlank { "bucket" }
-    localPlaylists[cleanSlug] = m3u8Content
+    if (RustVaultCore.isAvailable) {
+      RustVaultCore.publishPlaylist(cleanSlug, m3u8Content)
+    } else {
+      localPlaylists[cleanSlug] = m3u8Content
+    }
     return "http://127.0.0.1:$port/playlist/$cleanSlug.m3u8"
   }
 
   fun clearMemoryCache() {
+    if (RustVaultCore.isAvailable) {
+      RustVaultCore.clearProxyCache()
+    }
     synchronized(lruMap) {
       lruMap.clear()
       currentCacheBytes = 0L
@@ -174,6 +191,10 @@ object StreamProxyServer {
 
   fun prewarmInBackground(originalUrl: String) {
     if (originalUrl.isBlank() || originalUrl.startsWith("http://127.0.0.1:")) return
+    if (RustVaultCore.isAvailable) {
+      RustVaultCore.prewarmProxy(originalUrl)
+      return
+    }
     scope.launch {
       runCatching {
         val target = resolveTarget(originalUrl)
@@ -189,11 +210,40 @@ object StreamProxyServer {
     }
   }
 
+  private fun canonicalArchiveDownloadUrl(url: String): String? {
+    val idx = url.indexOf("/items/")
+    if (idx < 0 || !url.contains("archive.org/", ignoreCase = true)) return null
+    if (url.startsWith("https://archive.org/download/", ignoreCase = true)) return null
+    val tail = url.substring(idx + "/items/".length).trimStart('/')
+    if (tail.isBlank()) return null
+    return "https://archive.org/download/$tail"
+  }
+
   private fun probeRemoteTarget(originalUrl: String): ResolvedStreamTarget {
+    val primary = probeSingleUrl(originalUrl, originalUrl)
+    if (primary != null && primary.contentLength > 0L) return primary
+
+    val fallbackUrl = canonicalArchiveDownloadUrl(originalUrl)
+    if (fallbackUrl != null) {
+      val secondary = probeSingleUrl(originalUrl, fallbackUrl)
+      if (secondary != null) return secondary
+    }
+
+    return primary ?: ResolvedStreamTarget(
+      originalUrl = originalUrl,
+      resolvedUrl = originalUrl,
+      contentLength = -1L,
+      contentType = resolveMime(null, originalUrl),
+      supportsRanges = false,
+      resolvedAtMs = System.currentTimeMillis(),
+    )
+  }
+
+  private fun probeSingleUrl(originalUrl: String, targetUrl: String): ResolvedStreamTarget? {
     val headReq = Request.Builder()
-      .url(originalUrl)
+      .url(targetUrl)
       .head()
-      .header("User-Agent", "VaultIndexTV/2.0")
+      .header("User-Agent", "VaultIndexTV/2.3")
       .build()
 
     runCatching {
@@ -219,27 +269,30 @@ object StreamProxyServer {
 
     // Fallback: 1-byte Range probe handles servers that reject HEAD or omit Content-Length on HEAD
     val rangeReq = Request.Builder()
-      .url(originalUrl)
+      .url(targetUrl)
       .header("Range", "bytes=0-0")
-      .header("User-Agent", "VaultIndexTV/2.0")
+      .header("User-Agent", "VaultIndexTV/2.3")
       .build()
 
-    streamingHttpClient.newCall(rangeReq).execute().use { resp ->
-      val finalUrl = resp.request.url.toString()
-      val contentRange = resp.header("Content-Range").orEmpty()
-      val totalFromCr = contentRange.substringAfter('/', "").toLongOrNull()
-      val len = totalFromCr ?: resp.header("Content-Length")?.toLongOrNull() ?: -1L
-      val supportsRange = resp.code == 206 || resp.header("Accept-Ranges").orEmpty().contains("bytes", ignoreCase = true)
-      val ct = resolveMime(resp.header("Content-Type"), finalUrl)
-      return ResolvedStreamTarget(
-        originalUrl = originalUrl,
-        resolvedUrl = finalUrl,
-        contentLength = len,
-        contentType = ct,
-        supportsRanges = supportsRange && len > 0L,
-        resolvedAtMs = System.currentTimeMillis(),
-      )
-    }
+    return runCatching {
+      streamingHttpClient.newCall(rangeReq).execute().use { resp ->
+        if (!resp.isSuccessful) return@use null
+        val finalUrl = resp.request.url.toString()
+        val contentRange = resp.header("Content-Range").orEmpty()
+        val totalFromCr = contentRange.substringAfter('/', "").toLongOrNull()
+        val len = totalFromCr ?: resp.header("Content-Length")?.toLongOrNull() ?: -1L
+        val supportsRange = resp.code == 206 || resp.header("Accept-Ranges").orEmpty().contains("bytes", ignoreCase = true)
+        val ct = resolveMime(resp.header("Content-Type"), finalUrl)
+        ResolvedStreamTarget(
+          originalUrl = originalUrl,
+          resolvedUrl = finalUrl,
+          contentLength = len,
+          contentType = ct,
+          supportsRanges = supportsRange && len > 0L,
+          resolvedAtMs = System.currentTimeMillis(),
+        )
+      }
+    }.getOrNull()
   }
 
   private fun acceptLoop(sock: ServerSocket) {

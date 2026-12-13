@@ -22,9 +22,16 @@
 -keep interface org.videolan.libvlc.** { *; }
 -dontwarn org.videolan.libvlc.**
 
-# Media3 / ExoPlayer
+# VaultIndex Rust Native Core JNI bindings
+-keep class com.vaultindex.tv.data.RustVaultCore { *; }
+-keep class com.vaultindex.tv.data.WireFolderSearchMatch** { *; }
+-keep class com.vaultindex.tv.data.WireSearchParseResponse** { *; }
+
+# Media3 / ExoPlayer & Jellyfin FFmpeg Extension
 -keep class androidx.media3.** { *; }
 -dontwarn androidx.media3.**
+-keep class org.jellyfin.media3.** { *; }
+-dontwarn org.jellyfin.media3.**
 
 # OkHttp / Coil
 -dontwarn okhttp3.**
