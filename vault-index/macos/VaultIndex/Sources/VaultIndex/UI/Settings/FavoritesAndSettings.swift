@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 struct FavoritesView: View {
     @EnvironmentObject var vm: VaultViewModel
@@ -39,6 +40,7 @@ struct FavoritesView: View {
 
 struct SettingsView: View {
     @EnvironmentObject var vm: VaultViewModel
+    @State private var isDropTargeted = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -120,6 +122,32 @@ struct SettingsView: View {
                             }
                             .buttonStyle(AccentButtonStyle(filled: false))
                         }
+
+                        // D3 Drag-and-Drop target for vaultindex_backup.json or .m3u8 files
+                        HStack(spacing: 10) {
+                            Image(systemName: isDropTargeted ? "tray.and.arrow.down.fill" : "arrow.down.doc")
+                                .font(.system(size: 14, weight: .semibold))
+                                .foregroundStyle(isDropTargeted ? Theme.accentGlow : Theme.textTertiary)
+                                .rotationEffect(.degrees(isDropTargeted ? -6 : 0))
+                            Text(isDropTargeted ? "Drop backup .json or playlist .m3u8 to import now" : "Or drop vaultindex_backup.json / .m3u8 anywhere here")
+                                .font(.system(size: 11.5, weight: .medium))
+                                .foregroundStyle(isDropTargeted ? Theme.textPrimary : Theme.textTertiary)
+                            Spacer()
+                        }
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 10)
+                        .background(
+                            RoundedRectangle(cornerRadius: D3Radius.tile, style: .continuous)
+                                .strokeBorder(
+                                    isDropTargeted ? Theme.accentGlow : Theme.hairlineStrong,
+                                    style: StrokeStyle(lineWidth: isDropTargeted ? 1.5 : 1, dash: [5, 4])
+                                )
+                        )
+                        .scaleEffect(isDropTargeted ? 1.015 : 1.0)
+                        .animation(D3Spring.soft, value: isDropTargeted)
+                        .onDrop(of: [.fileURL], isTargeted: $isDropTargeted) { providers in
+                            handleDroppedFiles(providers)
+                        }
                     }
 
                     section("Privacy & Security") {
@@ -165,5 +193,33 @@ struct SettingsView: View {
             Spacer()
             Text(v).font(.system(size: 12.5, weight: .medium)).foregroundStyle(Theme.textPrimary)
         }
+    }
+
+    private func handleDroppedFiles(_ providers: [NSItemProvider]) -> Bool {
+        var handled = false
+        for p in providers where p.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier) {
+            handled = true
+            _ = p.loadObject(ofClass: URL.self) { url, _ in
+                guard let url else { return }
+                let ext = url.pathExtension.lowercased()
+                Task { @MainActor in
+                    if ext == "json" {
+                        vm.importBackupFile(url)
+                    } else if ext == "m3u8" || ext == "m3u" {
+                        if let raw = try? String(contentsOf: url, encoding: .utf8) {
+                            let tracks = ArchiveRepository.parseM3u(raw)
+                            if tracks.isEmpty {
+                                vm.showToast("No stream links in \(url.lastPathComponent)", type: .warning)
+                            } else {
+                                vm.addTracks(tracks)
+                            }
+                        }
+                    } else {
+                        vm.showToast("Drop a .json backup or .m3u8 playlist", type: .info)
+                    }
+                }
+            }
+        }
+        return handled
     }
 }

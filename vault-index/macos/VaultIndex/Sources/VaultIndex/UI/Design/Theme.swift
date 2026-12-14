@@ -1,42 +1,85 @@
 import SwiftUI
 
-/// Liquid-glass design tokens with two themes: Dark (cinematic indigo-black) and
-/// Paper (warm parchment light). Current theme is a global so views re-render on switch.
+/// D3 Motion Pro design tokens with two neutral, zero-tint themes:
+/// Dark Studio (#09090B / #141417 / #1C1C20) paired with Royal Signal Blue (#2563EB / #3B82F6),
+/// and Daylight Bento (#F7F7F5 / #EEEEEA / #FFFFFF) with editorial ink contrast.
 enum ThemeKit {
     nonisolated(unsafe) static var current: AppTheme = .dark
 
-    static var canvasTop: Color   { current == .dark ? Color(red: 0.047, green: 0.043, blue: 0.078) : Color(red: 0.965, green: 0.949, blue: 0.918) }
-    static var canvasBottom: Color { current == .dark ? Color(red: 0.03, green: 0.03, blue: 0.035) : Color(red: 0.925, green: 0.906, blue: 0.863) }
+    // Neutral surfaces (zero blue cast on cards/windows)
+    static var canvasTop: Color    { current == .dark ? Color(hex: 0x09090B) : Color(hex: 0xF7F7F5) }
+    static var canvasBottom: Color { current == .dark ? Color(hex: 0x09090B) : Color(hex: 0xEEEEEA) }
+    static var windowBg: Color     { current == .dark ? Color(hex: 0x0F0F12) : Color(hex: 0xEEEEEA) }
+    static var cardBg: Color       { current == .dark ? Color(hex: 0x141417) : Color(hex: 0xFFFFFF) }
+    static var elevatedBg: Color   { current == .dark ? Color(hex: 0x1C1C20) : Color(hex: 0xFFFFFF) }
+    static var inputBg: Color      { current == .dark ? Color(hex: 0x101014) : Color(hex: 0xFFFFFF) }
 
-    static var accent: Color      { current == .dark ? Color(red: 0.94, green: 0.38, blue: 0.19) : Color(red: 0.72, green: 0.20, blue: 0.06) }
-    static var accentSoft: Color  { accent.opacity(current == .dark ? 0.16 : 0.12) }
-    static var accentGlow: Color  { current == .dark ? Color(red: 1.0, green: 0.45, blue: 0.25) : Color(red: 0.88, green: 0.30, blue: 0.10) }
+    // Hero accent: Royal Signal Blue
+    static var accent: Color       { current == .dark ? Color(hex: 0x2563EB) : Color(hex: 0x2F5BFF) }
+    static var accentSoft: Color   { current == .dark ? Color(hex: 0x2563EB).opacity(0.16) : Color(hex: 0xEEF2FF) }
+    static var accentGlow: Color   { current == .dark ? Color(hex: 0x3B82F6) : Color(hex: 0x2563EB) }
 
-    static var textPrimary: Color   { current == .dark ? Color(red: 0.96, green: 0.95, blue: 0.93) : Color(red: 0.086, green: 0.082, blue: 0.075) }
-    static var textSecondary: Color { current == .dark ? Color.white.opacity(0.58) : Color(red: 0.34, green: 0.33, blue: 0.30) }
-    static var textTertiary: Color  { current == .dark ? Color.white.opacity(0.36) : Color(red: 0.54, green: 0.52, blue: 0.47) }
+    // Text hierarchy
+    static var textPrimary: Color   { current == .dark ? Color(hex: 0xF4F4F5) : Color(hex: 0x141416) }
+    static var textSecondary: Color { current == .dark ? Color(hex: 0x9095A2) : Color(hex: 0x5C5C58) }
+    static var textTertiary: Color  { current == .dark ? Color(hex: 0x5A6070) : Color(hex: 0x8B8B87) }
 
-    static var emerald: Color { current == .dark ? Color(red: 0.29, green: 0.87, blue: 0.60) : Color(red: 0.07, green: 0.41, blue: 0.29) }
-    static var amber: Color   { Color(red: 0.94, green: 0.71, blue: 0.30) }
-    static var sky: Color     { current == .dark ? Color(red: 0.42, green: 0.72, blue: 1.0) : Color(red: 0.07, green: 0.35, blue: 0.59) }
+    // Domain semantic accents (reserved cleanly)
+    static var emerald: Color { current == .dark ? Color(hex: 0x22C55E) : Color(hex: 0x059669) }
+    static var amber: Color   { Color(hex: 0xF59E0B) }
+    static var sky: Color     { current == .dark ? Color(hex: 0x3B82F6) : Color(hex: 0x2563EB) }
+    static var rose: Color    { Color(hex: 0xE11D48) }
+    static var teal: Color    { current == .dark ? Color(hex: 0x14B8A6) : Color(hex: 0x0D9488) }
+    static var indigo: Color  { Color(hex: 0x6366F1) }
 
-    static var hairline: Color       { current == .dark ? Color.white.opacity(0.09) : Color.black.opacity(0.08) }
-    static var hairlineStrong: Color { current == .dark ? Color.white.opacity(0.16) : Color.black.opacity(0.14) }
-    static var panelTint: Color      { current == .dark ? Color.white : Color(red: 0.99, green: 0.98, blue: 0.96) }
+    // Hairline borders & depth
+    static var hairline: Color       { current == .dark ? Color.white.opacity(0.08) : Color.black.opacity(0.07) }
+    static var hairlineStrong: Color { current == .dark ? Color.white.opacity(0.14) : Color.black.opacity(0.13) }
+    static var panelTint: Color      { current == .dark ? Color.white : Color.black }
     static var glassMaterial: Material { current == .dark ? .ultraThinMaterial : .regularMaterial }
 
     static var canvasGradient: LinearGradient {
-        LinearGradient(colors: [canvasTop, canvasBottom], startPoint: .topLeading, endPoint: .bottomTrailing)
+        LinearGradient(colors: [canvasTop, canvasBottom], startPoint: .top, endPoint: .bottom)
     }
     static var accentGradient: LinearGradient {
         LinearGradient(colors: [accentGlow, accent], startPoint: .topLeading, endPoint: .bottomTrailing)
     }
 }
 
-/// Back-compat shim so existing `Theme.xxx` references keep working.
+/// D3 Motion physical spring presets (semi-implicit stiffness & damping matched cleanly in SwiftUI).
+enum D3Spring {
+    static let follow = Animation.interpolatingSpring(stiffness: 900, damping: 50)
+    static let settle = Animation.interpolatingSpring(stiffness: 280, damping: 22)
+    static let soft   = Animation.interpolatingSpring(stiffness: 260, damping: 24)
+    static let lead   = Animation.interpolatingSpring(stiffness: 620, damping: 36)
+    static let trail  = Animation.interpolatingSpring(stiffness: 190, damping: 19)
+    static let pop    = Animation.interpolatingSpring(stiffness: 520, damping: 16)
+    static let fade   = Animation.interpolatingSpring(stiffness: 420, damping: 32)
+}
+
+/// Concentric radius scale: innerRadius = max(4, outerRadius - padding).
+enum D3Radius {
+    static let card: CGFloat = 22
+    static let sheet: CGFloat = 20
+    static let panel: CGFloat = 16
+    static let tile: CGFloat = 12
+    static let row: CGFloat = 10
+    static let sm: CGFloat = 8
+    static let pill: CGFloat = 999
+
+    static func concentric(outer: CGFloat, padding: CGFloat) -> CGFloat {
+        max(4, outer - padding)
+    }
+}
+
+/// Back-compat shim so all `Theme.xxx` tokens resolve to D3 Motion Studio tokens.
 enum Theme {
     static var canvasTop: Color { ThemeKit.canvasTop }
     static var canvasBottom: Color { ThemeKit.canvasBottom }
+    static var windowBg: Color { ThemeKit.windowBg }
+    static var cardBg: Color { ThemeKit.cardBg }
+    static var elevatedBg: Color { ThemeKit.elevatedBg }
+    static var inputBg: Color { ThemeKit.inputBg }
     static var accent: Color { ThemeKit.accent }
     static var accentSoft: Color { ThemeKit.accentSoft }
     static var accentGlow: Color { ThemeKit.accentGlow }
@@ -46,65 +89,90 @@ enum Theme {
     static var emerald: Color { ThemeKit.emerald }
     static var amber: Color { ThemeKit.amber }
     static var sky: Color { ThemeKit.sky }
+    static var rose: Color { ThemeKit.rose }
+    static var teal: Color { ThemeKit.teal }
+    static var indigo: Color { ThemeKit.indigo }
     static var hairline: Color { ThemeKit.hairline }
     static var hairlineStrong: Color { ThemeKit.hairlineStrong }
     static var canvasGradient: LinearGradient { ThemeKit.canvasGradient }
     static var accentGradient: LinearGradient { ThemeKit.accentGradient }
 }
 
-// MARK: - Glass surface modifier
+extension Color {
+    init(hex: UInt32, opacity: Double = 1.0) {
+        let r = Double((hex >> 16) & 0xFF) / 255.0
+        let g = Double((hex >> 8) & 0xFF) / 255.0
+        let b = Double(hex & 0xFF) / 255.0
+        self.init(red: r, green: g, blue: b, opacity: opacity)
+    }
+}
+
+// MARK: - D3 Studio Card Surface Modifier
 
 struct GlassPanel: ViewModifier {
-    var cornerRadius: CGFloat = 18
+    var cornerRadius: CGFloat = D3Radius.panel
     var strong: Bool = false
 
     func body(content: Content) -> some View {
+        let bgColor = strong ? ThemeKit.elevatedBg : ThemeKit.cardBg
         content
-            .background(ThemeKit.glassMaterial, in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                    .fill(ThemeKit.panelTint.opacity(strong ? 0.07 : 0.035))
-                    .allowsHitTesting(false)
-            )
+            .background(bgColor, in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
                     .strokeBorder(
-                        LinearGradient(colors: [ThemeKit.hairlineStrong, ThemeKit.hairline], startPoint: .top, endPoint: .bottom),
+                        LinearGradient(
+                            colors: [
+                                strong ? ThemeKit.hairlineStrong : ThemeKit.hairline,
+                                ThemeKit.hairline.opacity(0.6)
+                            ],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        ),
                         lineWidth: 1
                     )
                     .allowsHitTesting(false)
             )
-            .shadow(color: .black.opacity(ThemeKit.current == .dark ? 0.35 : 0.12), radius: 22, x: 0, y: 14)
+            .shadow(
+                color: .black.opacity(ThemeKit.current == .dark ? (strong ? 0.36 : 0.22) : (strong ? 0.08 : 0.04)),
+                radius: strong ? 18 : 10,
+                x: 0,
+                y: strong ? 8 : 3
+            )
     }
 }
 
 extension View {
-    func glassPanel(cornerRadius: CGFloat = 18, tint: Color = .white, strong: Bool = false) -> some View {
+    func glassPanel(cornerRadius: CGFloat = D3Radius.panel, tint: Color = .white, strong: Bool = false) -> some View {
         modifier(GlassPanel(cornerRadius: cornerRadius, strong: strong))
     }
 }
 
-// MARK: - Accent pill button style
+// MARK: - Tactile Accent & Ink Button Styles
 
 struct AccentButtonStyle: ButtonStyle {
     var filled: Bool = true
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.system(size: 13, weight: .semibold))
-            .padding(.horizontal, 16).padding(.vertical, 9)
-            .foregroundStyle(filled ? Color.white : ThemeKit.accent)
+            .font(.system(size: 12.5, weight: .semibold))
+            .padding(.horizontal, 14).padding(.vertical, 8)
+            .foregroundStyle(filled ? Color.white : ThemeKit.textPrimary)
             .background(
-                filled ? AnyShapeStyle(ThemeKit.accentGradient) : AnyShapeStyle(ThemeKit.accentSoft),
+                filled ? AnyShapeStyle(ThemeKit.accentGradient) : AnyShapeStyle(ThemeKit.elevatedBg),
                 in: Capsule()
             )
-            .overlay(Capsule().strokeBorder(ThemeKit.accent.opacity(filled ? 0 : 0.4), lineWidth: 1))
+            .overlay(
+                Capsule().strokeBorder(
+                    filled ? ThemeKit.accentGlow.opacity(0.35) : ThemeKit.hairlineStrong,
+                    lineWidth: 1
+                )
+            )
             .scaleEffect(configuration.isPressed ? 0.96 : 1)
-            .opacity(configuration.isPressed ? 0.85 : 1)
-            .animation(.spring(response: 0.3, dampingFraction: 0.7), value: configuration.isPressed)
+            .opacity(configuration.isPressed ? 0.88 : 1)
+            .animation(D3Spring.pop, value: configuration.isPressed)
     }
 }
 
-// MARK: - Helpers
+// MARK: - Formatting Helpers
 
 func formatBytes(_ bytes: Int) -> String {
     guard bytes > 0 else { return "—" }
@@ -119,4 +187,3 @@ func formatCount(_ n: Int) -> String {
     if n >= 1_000 { return String(format: "%.1fK", Double(n) / 1_000) }
     return "\(n)"
 }
-

@@ -400,11 +400,7 @@ private struct FolderDirectoryRow: View {
                         .font(.system(size: 11.5, weight: .semibold))
                         .foregroundStyle(Theme.textSecondary)
                 }
-                VaultLogoButton(tooltip: "Delete Folder", tint: .red, action: onDelete) {
-                    Image(systemName: "trash")
-                        .font(.system(size: 11.5, weight: .semibold))
-                        .foregroundStyle(.red.opacity(0.85))
-                }
+                D3HoldDeleteButton(tooltip: "Delete Folder", action: onDelete)
             }
         }
         .padding(.horizontal, 14)

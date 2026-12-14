@@ -29,17 +29,10 @@ struct ResultCard: View {
                     }
                     .clipped()
 
-                // Favorite toggle
-                Button {
+                // Favorite toggle with D3 Like Burst particles
+                D3LikeBurstButton(isLiked: vm.isFavorite(item), size: 12, showBackground: true) {
                     vm.toggleFavorite(item)
-                } label: {
-                    Image(systemName: vm.isFavorite(item) ? "heart.fill" : "heart")
-                        .font(.system(size: 12, weight: .bold))
-                        .foregroundStyle(vm.isFavorite(item) ? Theme.accent : .white)
-                        .padding(7)
-                        .background(.ultraThinMaterial, in: Circle())
                 }
-                .buttonStyle(.plain)
                 .padding(8)
                 .opacity(hovering || vm.isFavorite(item) ? 1 : 0)
             }
@@ -82,10 +75,10 @@ struct ResultCard: View {
             }
             .padding(large ? 14 : 12)
         }
-        .glassPanel(cornerRadius: 16, strong: hovering)
-        .scaleEffect(hovering ? 1.025 : 1)
-        .shadow(color: hovering ? Theme.accent.opacity(0.25) : .clear, radius: 16, y: 6)
-        .animation(.spring(response: 0.3, dampingFraction: 0.75), value: hovering)
+        .glassPanel(cornerRadius: D3Radius.panel, strong: hovering)
+        .d3Magnetic(maxOffset: 3.5)
+        .shadow(color: hovering ? Theme.accent.opacity(0.22) : .clear, radius: 16, y: 6)
+        .animation(D3Spring.settle, value: hovering)
         .onHover { hovering = $0 }
         .contextMenu { ArchiveItemContextMenu(item: item) }
     }
@@ -177,13 +170,10 @@ struct ResultListRow: View {
                         .font(.system(size: 11.5))
                         .foregroundStyle(Color.cyan)
                 }
-                VaultLogoButton(tooltip: vm.isFavorite(item) ? "Remove Favorite" : "Save Favorite", tint: Theme.accent) {
+                D3LikeBurstButton(isLiked: vm.isFavorite(item), size: 12, showBackground: false) {
                     vm.toggleFavorite(item)
-                } label: {
-                    Image(systemName: vm.isFavorite(item) ? "heart.fill" : "heart")
-                        .font(.system(size: 11.5))
-                        .foregroundStyle(vm.isFavorite(item) ? Theme.accent : Theme.textSecondary)
                 }
+                .frame(width: 28, height: 24)
 
                 Menu {
                     ArchiveItemContextMenu(item: item)

@@ -525,11 +525,13 @@ struct PlayerOverlay: View {
                     VStack(spacing: 10) {
                         ProgressView().controlSize(.large).tint(.white)
                         Text(vm.nowPlayingBoosted ? "Buffering stream (6× boosted)…" : "Buffering stream with VLC…")
-                            .font(.system(size: 12, weight: .medium))
-                            .foregroundStyle(Color.white.opacity(0.8))
+                            .font(.system(size: 12, weight: .semibold))
+                            .foregroundStyle(Color.white.opacity(0.9))
                     }
                     .padding(18)
-                    .background(Color.black.opacity(0.65), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .background(Color(hex: 0x0F0F12, opacity: 0.86), in: RoundedRectangle(cornerRadius: D3Radius.panel, style: .continuous))
+                    .overlay(D3ShimmerSweep().clipShape(RoundedRectangle(cornerRadius: D3Radius.panel, style: .continuous)))
+                    .overlay(RoundedRectangle(cornerRadius: D3Radius.panel, style: .continuous).strokeBorder(Color.white.opacity(0.12), lineWidth: 1))
                 }
 
                 if let err = vlc.errorMessage {
@@ -547,13 +549,12 @@ struct PlayerOverlay: View {
     }
 
     private var vlcControlBar: some View {
-        VStack(spacing: 8) {
-            Slider(
+        VStack(spacing: 10) {
+            D3JellyScrubber(
                 value: Binding(
                     get: { vlc.position },
                     set: { vlc.position = $0 }
                 ),
-                in: 0...1,
                 onEditingChanged: { editing in
                     vlc.isScrubbing = editing
                     if !editing {
@@ -561,7 +562,6 @@ struct PlayerOverlay: View {
                     }
                 }
             )
-            .tint(Theme.accent)
 
             HStack(spacing: 14) {
                 Button { vlc.jumpBackward(10) } label: {

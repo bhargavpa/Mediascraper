@@ -2,6 +2,7 @@ package com.vaultindex.tv.ui.theme
 
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
@@ -12,50 +13,53 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.shape.RoundedCornerShape
 import com.vaultindex.tv.data.AppThemeMode
 
+// D3 Motion Studio Dark + Royal Signal Blue
 private val VaultMobileDarkScheme = darkColorScheme(
-  primary = VaultVermilionBright,
-  onPrimary = Color(0xFF2C0900),
-  primaryContainer = Color(0xFF5C1B09),
-  onPrimaryContainer = Color(0xFFFFDAD1),
+  primary = VaultSignalBright,
+  onPrimary = Color.White,
+  primaryContainer = Color(0xFF172554),
+  onPrimaryContainer = Color(0xFFDBEAFE),
   secondary = VaultPatina,
   onSecondary = Color(0xFF002617),
-  secondaryContainer = Color(0xFF0D3A27),
-  onSecondaryContainer = Color(0xFF9BF4C4),
-  tertiary = VaultAmber,
-  onTertiary = Color(0xFF281800),
-  tertiaryContainer = Color(0xFF472F00),
-  onTertiaryContainer = Color(0xFFFFDFA8),
+  secondaryContainer = Color(0xFF063723),
+  onSecondaryContainer = Color(0xFFA7F3D0),
+  tertiary = VaultTeal,
+  onTertiary = Color(0xFF002420),
+  tertiaryContainer = Color(0xFF0F2E2B),
+  onTertiaryContainer = Color(0xFF99F6E4),
+  error = VaultRose,
   background = VaultBgCanvas,
   onBackground = VaultIvory,
   surface = VaultBgSurface,
   onSurface = VaultIvory,
   surfaceContainerLowest = VaultBgCanvas,
-  surfaceContainerLow = Color(0xFF141419),
+  surfaceContainerLow = VaultBgWindow,
   surfaceContainer = VaultBgSurface,
   surfaceContainerHigh = VaultBgElevated,
   surfaceContainerHighest = VaultBgFocused,
   surfaceVariant = VaultBgElevated,
   onSurfaceVariant = VaultMuted,
   outline = VaultBorder,
-  outlineVariant = Color(0xFF282832),
+  outlineVariant = Color(0xFF1E1E24),
 )
 
+// D3 Motion Airy Daylight Light Palette
 private val VaultMobileLightScheme = lightColorScheme(
-  primary = VaultLightVermilion,
+  primary = VaultLightSignal,
   onPrimary = Color.White,
-  primaryContainer = VaultLightVermilionContainer,
-  onPrimaryContainer = VaultLightVermilionInk,
+  primaryContainer = VaultLightSignalContainer,
+  onPrimaryContainer = VaultLightSignalInk,
   secondary = VaultLightPatina,
   onSecondary = Color.White,
   secondaryContainer = VaultLightPatinaContainer,
   onSecondaryContainer = VaultLightPatinaInk,
-  tertiary = Color(0xFF8C5A00),
+  tertiary = Color(0xFF0D9488),
   onTertiary = Color.White,
-  tertiaryContainer = Color(0xFFFFDEA8),
-  onTertiaryContainer = Color(0xFF2C1900),
+  tertiaryContainer = Color(0xFFCCFBF1),
+  onTertiaryContainer = Color(0xFF042F2E),
+  error = VaultRose,
   background = VaultLightCanvas,
   onBackground = VaultLightInk,
   surface = VaultLightSurface,
@@ -64,11 +68,11 @@ private val VaultMobileLightScheme = lightColorScheme(
   surfaceContainerLow = VaultLightCanvas,
   surfaceContainer = VaultLightContainer,
   surfaceContainerHigh = VaultLightContainerHigh,
-  surfaceContainerHighest = Color(0xFFDDD5C7),
+  surfaceContainerHighest = Color(0xFFDDDDD8),
   surfaceVariant = VaultLightContainer,
   onSurfaceVariant = VaultLightMuted,
   outline = VaultLightOutline,
-  outlineVariant = Color(0xFFE4DDD1),
+  outlineVariant = Color(0xFFE7E7E2),
 )
 
 private val VaultMobileShapes = Shapes(

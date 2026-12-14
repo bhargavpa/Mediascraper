@@ -59,6 +59,25 @@ struct VaultIndexApp: App {
         .windowStyle(.hiddenTitleBar)
         .windowToolbarStyle(.unifiedCompact)
         .defaultSize(width: 1280, height: 820)
+        .commands {
+            CommandMenu("Navigate") {
+                Button("Command Palette…") {
+                    withAnimation(D3Spring.soft) { vm.showCommandPalette.toggle() }
+                }
+                .keyboardShortcut("k", modifiers: .command)
+
+                Divider()
+
+                ForEach(NavSection.allCases) { sec in
+                    Button(sec.label) {
+                        withAnimation(D3Spring.lead) {
+                            vm.nav = sec
+                            vm.selectedItem = nil
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -69,15 +88,15 @@ struct RootView: View {
     var body: some View {
         ZStack {
             Theme.canvasGradient.ignoresSafeArea()
-            // Ambient accent glow blobs for depth (decorative — must not block clicks)
-            RadialGradient(colors: [Theme.accent.opacity(0.18), .clear], center: .topLeading, startRadius: 2, endRadius: 520)
-                .ignoresSafeArea()
-                .blendMode(.screen)
-                .allowsHitTesting(false)
-            RadialGradient(colors: [Theme.sky.opacity(0.10), .clear], center: .bottomTrailing, startRadius: 2, endRadius: 600)
-                .ignoresSafeArea()
-                .blendMode(.screen)
-                .allowsHitTesting(false)
+            // Subtle neutral top studio sheen (zero neon color scatter)
+            RadialGradient(
+                colors: [Theme.accent.opacity(ThemeKit.current == .dark ? 0.08 : 0.05), .clear],
+                center: .topLeading,
+                startRadius: 2,
+                endRadius: 560
+            )
+            .ignoresSafeArea()
+            .allowsHitTesting(false)
 
             HStack(spacing: 0) {
                 SidebarView()
@@ -93,6 +112,16 @@ struct RootView: View {
                         .environmentObject(vm)
                     }
             }
+            .blur(radius: (vm.showCommandPalette || vm.selectedItem != nil) ? 1.5 : 0)
+            .opacity((vm.showCommandPalette || vm.selectedItem != nil) ? 0.92 : 1.0)
+            .animation(D3Spring.soft, value: vm.showCommandPalette)
+            .animation(D3Spring.soft, value: vm.selectedItem != nil)
+
+            if vm.showCommandPalette {
+                D3CommandPaletteOverlay(isPresented: $vm.showCommandPalette)
+                    .environmentObject(vm)
+                    .zIndex(50)
+            }
         }
         .onChange(of: vm.nowPlayingURL) { url in
             playerWindow.sync(url: url, title: vm.nowPlayingTitle, vm: vm)
@@ -102,7 +131,13 @@ struct RootView: View {
                 playerWindow.sync(url: vm.nowPlayingURL, title: title, vm: vm)
             }
         }
-        .animation(.easeInOut(duration: 0.35), value: vm.appTheme)
+        .animation(D3Spring.soft, value: vm.appTheme)
+        .overlay(alignment: .topTrailing) {
+            D3MorphIsland()
+                .environmentObject(vm)
+                .padding(.top, 14)
+                .padding(.trailing, 22)
+        }
         .overlay(alignment: .bottom) {
             ToastStackView(manager: vm.toastManager)
                 .padding(.bottom, 20)

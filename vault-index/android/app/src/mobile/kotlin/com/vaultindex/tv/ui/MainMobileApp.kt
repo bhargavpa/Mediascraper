@@ -97,6 +97,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.foundation.border
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
@@ -188,10 +189,10 @@ fun MainMobileApp(
             val detailEnter = targetState.first != null && initialState.first == null
             val detailExit = targetState.first == null && initialState.first != null
             when {
-              detailEnter -> (slideInHorizontally(tween(220)) { it / 4 } + fadeIn(tween(180)))
+              detailEnter -> (slideInHorizontally(D3Spring.settleIntOffset) { it / 4 } + fadeIn(tween(180)))
                 .togetherWith(fadeOut(tween(140)))
               detailExit -> fadeIn(tween(180))
-                .togetherWith(slideOutHorizontally(tween(200)) { it / 4 } + fadeOut(tween(140)))
+                .togetherWith(slideOutHorizontally(D3Spring.settleIntOffset) { it / 4 } + fadeOut(tween(140)))
               else -> fadeIn(tween(160)).togetherWith(fadeOut(tween(120)))
             }
           },
@@ -1188,14 +1189,12 @@ private fun MobileItemDetailScreen(
         )
       }
 
-      FilledTonalIconButton(onClick = onToggleFavorite) {
-        Icon(
-          VaultBookmarkIcon,
-          contentDescription = "Favorite",
-          tint = if (isFav) cs.tertiary else cs.onSurfaceVariant,
-          modifier = Modifier.size(18.dp),
-        )
-      }
+      D3LikeBurstButton(
+        isLiked = isFav,
+        inactiveColor = cs.onSurfaceVariant,
+        size = 20.dp,
+        onToggle = onToggleFavorite,
+      )
     }
 
     FlowRow(
@@ -1514,17 +1513,17 @@ private fun MobileBucketsScreen(
                     Text("${t.format} • ${t.url}", color = cs.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                   }
                 }
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                  Button(
-                    onClick = { onPlayTrack(idx, null) },
-                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-                  ) { Text("Play", fontSize = 12.sp) }
-                  OutlinedButton(onClick = { onPlayTrack(idx, PlayerEngine.VLC) }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)) { Text("VLC", fontSize = 12.sp) }
-                  OutlinedButton(onClick = { onPlayTrack(idx, PlayerEngine.MPV) }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)) { Text("MPV", fontSize = 12.sp) }
-                  OutlinedButton(onClick = { onMoveTrack(t.id, -1) }, enabled = idx > 0, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)) { Text("↑", fontSize = 12.sp) }
-                  OutlinedButton(onClick = { onMoveTrack(t.id, 1) }, enabled = idx < bucket.tracks.lastIndex, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)) { Text("↓", fontSize = 12.sp) }
-                  OutlinedButton(onClick = { onRemoveTrack(t.id) }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)) { Text("Remove", fontSize = 12.sp) }
-                }
+                MobileLogoActionStrip(
+                  onPlay = { onPlayTrack(idx, null) },
+                  onPlayVlc = { onPlayTrack(idx, PlayerEngine.VLC) },
+                  onPlayMpv = { onPlayTrack(idx, PlayerEngine.MPV) },
+                  onAddBucket = null,
+                  canMoveUp = idx > 0,
+                  canMoveDown = idx < bucket.tracks.lastIndex,
+                  onMoveUp = { onMoveTrack(t.id, -1) },
+                  onMoveDown = { onMoveTrack(t.id, 1) },
+                  onRemove = { onRemoveTrack(t.id) },
+                )
               }
             }
           }
@@ -1926,12 +1925,17 @@ private fun MobileFoldersScreen(
                         Text("${m.folderPath} • $srcTag${t.format}", color = cs.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                       }
                     }
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                      Button(onClick = { viewModel.playTracks(context, filteredTrackQueue, idx, null) }, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)) { Text("Play", fontSize = 12.sp) }
-                      OutlinedButton(onClick = { viewModel.playTracks(context, filteredTrackQueue, idx, PlayerEngine.VLC) }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)) { Text("VLC", fontSize = 12.sp) }
-                      OutlinedButton(onClick = { viewModel.playTracks(context, filteredTrackQueue, idx, PlayerEngine.MPV) }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)) { Text("MPV", fontSize = 12.sp) }
-                      OutlinedButton(onClick = { viewModel.addTrackToActiveBucket(t) }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)) { Text("+ Bucket", fontSize = 12.sp) }
-                    }
+                    MobileLogoActionStrip(
+                      onPlay = { viewModel.playTracks(context, filteredTrackQueue, idx, null) },
+                      onPlayVlc = { viewModel.playTracks(context, filteredTrackQueue, idx, PlayerEngine.VLC) },
+                      onPlayMpv = { viewModel.playTracks(context, filteredTrackQueue, idx, PlayerEngine.MPV) },
+                      onAddBucket = { viewModel.addTrackToActiveBucket(t) },
+                      canMoveUp = false,
+                      canMoveDown = false,
+                      onMoveUp = null,
+                      onMoveDown = null,
+                      onRemove = null,
+                    )
                   }
                 }
               }
@@ -2062,10 +2066,10 @@ private fun MobileFoldersScreen(
                       },
                       contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
                     ) { Text("Rename", fontSize = 12.sp) }
-                    OutlinedButton(
-                      onClick = { viewModel.deleteFolder(folder.id) },
-                      contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
-                    ) { Text("Delete", fontSize = 12.sp) }
+                    D3HoldDeleteButton(
+                      onConfirmedDelete = { viewModel.deleteFolder(folder.id) },
+                      size = 34.dp,
+                    )
                   }
                 }
               }
@@ -2113,15 +2117,17 @@ private fun MobileFoldersScreen(
                       Text("$srcTag${t.format} • ${t.url}", color = cs.onSurfaceVariant, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                   }
-                  FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Button(onClick = { viewModel.playFolderTrack(context, currentFolder.id, idx, null) }, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)) { Text("Play", fontSize = 12.sp) }
-                    OutlinedButton(onClick = { viewModel.playFolderTrack(context, currentFolder.id, idx, PlayerEngine.VLC) }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)) { Text("VLC", fontSize = 12.sp) }
-                    OutlinedButton(onClick = { viewModel.playFolderTrack(context, currentFolder.id, idx, PlayerEngine.MPV) }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)) { Text("MPV", fontSize = 12.sp) }
-                    OutlinedButton(onClick = { viewModel.addTrackToActiveBucket(t) }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)) { Text("+ Bucket", fontSize = 12.sp) }
-                    OutlinedButton(onClick = { viewModel.moveFolderTrack(currentFolder.id, t.id, -1) }, enabled = idx > 0, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)) { Text("↑", fontSize = 12.sp) }
-                    OutlinedButton(onClick = { viewModel.moveFolderTrack(currentFolder.id, t.id, 1) }, enabled = idx < currentFolder.tracks.lastIndex, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)) { Text("↓", fontSize = 12.sp) }
-                    OutlinedButton(onClick = { viewModel.removeFolderTrack(currentFolder.id, t.id) }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 6.dp)) { Text("Remove", fontSize = 12.sp) }
-                  }
+                  MobileLogoActionStrip(
+                    onPlay = { viewModel.playFolderTrack(context, currentFolder.id, idx, null) },
+                    onPlayVlc = { viewModel.playFolderTrack(context, currentFolder.id, idx, PlayerEngine.VLC) },
+                    onPlayMpv = { viewModel.playFolderTrack(context, currentFolder.id, idx, PlayerEngine.MPV) },
+                    onAddBucket = { viewModel.addTrackToActiveBucket(t) },
+                    canMoveUp = idx > 0,
+                    canMoveDown = idx < currentFolder.tracks.lastIndex,
+                    onMoveUp = { viewModel.moveFolderTrack(currentFolder.id, t.id, -1) },
+                    onMoveDown = { viewModel.moveFolderTrack(currentFolder.id, t.id, 1) },
+                    onRemove = { viewModel.removeFolderTrack(currentFolder.id, t.id) },
+                  )
                 }
               }
             }
@@ -2595,4 +2601,74 @@ private val VaultCloseIcon: ImageVector by lazy {
       moveTo(19f, 6.41f); lineTo(17.59f, 5f); lineTo(12f, 10.59f); lineTo(6.41f, 5f); lineTo(5f, 6.41f); lineTo(10.59f, 12f); lineTo(5f, 17.59f); lineTo(6.41f, 19f); lineTo(12f, 13.41f); lineTo(17.59f, 19f); lineTo(19f, 17.59f); lineTo(13.41f, 12f); close()
     }
   }.build()
+}
+
+@Composable
+private fun MobileLogoTile(
+  bgColor: Color,
+  borderColor: Color,
+  enabled: Boolean = true,
+  onClick: () -> Unit,
+  content: @Composable () -> Unit,
+) {
+  Box(
+    modifier = Modifier
+      .size(width = 36.dp, height = 30.dp)
+      .clip(RoundedCornerShape(D3Radius.Sm))
+      .background(if (enabled) bgColor else bgColor.copy(alpha = 0.35f))
+      .border(1.dp, if (enabled) borderColor else borderColor.copy(alpha = 0.3f), RoundedCornerShape(D3Radius.Sm))
+      .clickable(enabled = enabled, onClick = onClick),
+    contentAlignment = Alignment.Center,
+  ) {
+    content()
+  }
+}
+
+@Composable
+private fun MobileLogoActionStrip(
+  onPlay: () -> Unit,
+  onPlayVlc: () -> Unit,
+  onPlayMpv: () -> Unit,
+  onAddBucket: (() -> Unit)?,
+  canMoveUp: Boolean,
+  canMoveDown: Boolean,
+  onMoveUp: (() -> Unit)?,
+  onMoveDown: (() -> Unit)?,
+  onRemove: (() -> Unit)?,
+) {
+  val cs = MaterialTheme.colorScheme
+  Row(
+    horizontalArrangement = Arrangement.spacedBy(5.dp),
+    verticalAlignment = Alignment.CenterVertically,
+  ) {
+    MobileLogoTile(bgColor = cs.primary, borderColor = cs.primary, onClick = onPlay) {
+      VaultPlayTriangleIcon(tint = Color.White, modifier = Modifier.size(14.dp))
+    }
+    MobileLogoTile(bgColor = cs.surfaceContainerHigh, borderColor = cs.outline, onClick = onPlayVlc) {
+      VaultVlcConeLogo(Modifier.size(17.dp))
+    }
+    MobileLogoTile(bgColor = cs.surfaceContainerHigh, borderColor = cs.outline, onClick = onPlayMpv) {
+      VaultMpvCircleLogo(Modifier.size(17.dp))
+    }
+    if (onAddBucket != null) {
+      MobileLogoTile(bgColor = cs.tertiaryContainer, borderColor = cs.tertiary.copy(alpha = 0.5f), onClick = onAddBucket) {
+        VaultBucketAddLogo(tint = cs.onTertiaryContainer, modifier = Modifier.size(15.dp))
+      }
+    }
+    if (onMoveUp != null) {
+      MobileLogoTile(bgColor = cs.surfaceContainerHigh, borderColor = cs.outline, enabled = canMoveUp, onClick = onMoveUp) {
+        VaultArrowUpLogo(tint = if (canMoveUp) cs.onSurface else cs.onSurfaceVariant.copy(alpha = 0.4f), modifier = Modifier.size(14.dp))
+      }
+    }
+    if (onMoveDown != null) {
+      MobileLogoTile(bgColor = cs.surfaceContainerHigh, borderColor = cs.outline, enabled = canMoveDown, onClick = onMoveDown) {
+        VaultArrowDownLogo(tint = if (canMoveDown) cs.onSurface else cs.onSurfaceVariant.copy(alpha = 0.4f), modifier = Modifier.size(14.dp))
+      }
+    }
+    if (onRemove != null) {
+      MobileLogoTile(bgColor = cs.error.copy(alpha = 0.14f), borderColor = cs.error.copy(alpha = 0.45f), onClick = onRemove) {
+        VaultTrashLogo(tint = cs.error, modifier = Modifier.size(15.dp))
+      }
+    }
+  }
 }

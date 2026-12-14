@@ -60,6 +60,7 @@ final class VaultViewModel: ObservableObject {
     @Published var folderPickerFile: (item: ArchiveItem, file: ArchiveFile)?
     @Published var folderPickerTracks: (title: String, tracks: [BucketTrack])?
     @Published var showBatchFolderPicker: Bool = false
+    @Published var showCommandPalette: Bool = false
 
     @Published var state: PersistedState
     let toastManager = ToastStackManager()
@@ -310,6 +311,9 @@ final class VaultViewModel: ObservableObject {
     // MARK: - Autocomplete
 
     func onQueryChanged(_ text: String) {
+        if text == query && text.isEmpty && !showSuggestions {
+            return
+        }
         query = text
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         suggestTask?.cancel()
@@ -339,6 +343,19 @@ final class VaultViewModel: ObservableObject {
             }
             self.suggestions = Array(merged.prefix(8))
             self.showSuggestions = !self.suggestions.isEmpty
+        }
+    }
+
+    func openSearchSuggestions() {
+        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        let local = state.recentSearches.filter {
+            trimmed.isEmpty || ($0.lowercased().hasPrefix(trimmed.lowercased()) && $0.lowercased() != trimmed.lowercased())
+        }
+        if trimmed.count < 2 {
+            suggestions = Array(local.prefix(6))
+            showSuggestions = !suggestions.isEmpty
+        } else {
+            onQueryChanged(query)
         }
     }
 

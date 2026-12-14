@@ -32,8 +32,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
+import com.vaultindex.tv.ui.D3JellySeekBar
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -470,26 +469,24 @@ class PlayerActivity : ComponentActivity() {
               horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
               Text(text = VaultMediaCore.formatMs(shownPosMs), color = VaultIvory, fontSize = 12.sp)
-              Slider(
-                value = if (isScrubbing) scrubFraction else liveFraction,
-                enabled = durationMs > 0L,
-                onValueChange = { frac ->
-                  isScrubbing = true
-                  scrubFraction = frac
-                  hudTouchTick += 1
-                },
-                onValueChangeFinished = {
+              D3JellySeekBar(
+                progress = if (isScrubbing) scrubFraction else liveFraction,
+                accent = VaultVermilionBright,
+                trackColor = Color.White.copy(alpha = 0.24f),
+                onSeekChange = { frac ->
                   if (durationMs > 0L) {
-                    controls.seekToMs((scrubFraction * durationMs).toLong())
+                    isScrubbing = true
+                    scrubFraction = frac
+                    hudTouchTick += 1
+                  }
+                },
+                onSeekFinished = { frac ->
+                  if (durationMs > 0L) {
+                    controls.seekToMs((frac * durationMs).toLong())
                   }
                   isScrubbing = false
                   hudTouchTick += 1
                 },
-                colors = SliderDefaults.colors(
-                  thumbColor = VaultVermilionBright,
-                  activeTrackColor = VaultVermilion,
-                  inactiveTrackColor = Color.White.copy(alpha = 0.25f),
-                ),
                 modifier = Modifier.weight(1f),
               )
               Text(

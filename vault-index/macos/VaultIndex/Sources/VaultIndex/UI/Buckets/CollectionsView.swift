@@ -364,10 +364,11 @@ private struct DownloadRow: View {
             if item.status == .downloading || item.status == .preparing {
                 ProgressView(value: item.progress)
                     .tint(Theme.accent)
+                    .overlay(D3ShimmerSweep())
             }
         }
         .padding(14)
-        .glassPanel(cornerRadius: 14)
+        .glassPanel(cornerRadius: D3Radius.panel)
     }
 
     private var statusSymbol: String {

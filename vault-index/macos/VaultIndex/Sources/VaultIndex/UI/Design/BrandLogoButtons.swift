@@ -13,18 +13,27 @@ struct VaultLogoButton<Logo: View>: View {
             label()
                 .frame(width: 28, height: 24)
                 .background(
-                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                    RoundedRectangle(cornerRadius: D3Radius.sm, style: .continuous)
                         .fill(hovering ? tint.opacity(0.20) : tint.opacity(0.08))
                 )
                 .overlay(
-                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                    RoundedRectangle(cornerRadius: D3Radius.sm, style: .continuous)
                         .strokeBorder(hovering ? tint.opacity(0.55) : Theme.hairline, lineWidth: 1)
                 )
-                .contentShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+                .contentShape(RoundedRectangle(cornerRadius: D3Radius.sm, style: .continuous))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(D3LogoPressStyle())
         .onHover { hovering = $0 }
+        .animation(D3Spring.settle, value: hovering)
         .help(tooltip)
+    }
+}
+
+private struct D3LogoPressStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.90 : 1.0)
+            .animation(D3Spring.pop, value: configuration.isPressed)
     }
 }
 
