@@ -56,6 +56,32 @@ struct SearchView: View {
                     }
                 }
                 Spacer()
+
+                Menu {
+                    ForEach(FileSourceFilter.allCases) { src in
+                        Button {
+                            vm.searchSourceFilter = src
+                        } label: {
+                            HStack {
+                                Text(src.label)
+                                if vm.searchSourceFilter == src { Image(systemName: "checkmark") }
+                            }
+                        }
+                    }
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: "line.3.horizontal.decrease.circle")
+                        Text(vm.searchSourceFilter == .all ? "Original / All" : vm.searchSourceFilter.label)
+                    }
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(vm.searchSourceFilter == .all ? Theme.textSecondary : Color.white)
+                    .padding(.horizontal, 12).padding(.vertical, 7)
+                    .background(vm.searchSourceFilter == .all ? AnyShapeStyle(Color.clear) : AnyShapeStyle(Theme.accentGradient), in: Capsule())
+                    .glassPanel(cornerRadius: 999)
+                }
+                .menuStyle(.borderlessButton)
+                .fixedSize()
+
                 Menu {
                     ForEach(SortMode.allCases) { m in
                         Button(m.label) { vm.applySort(m) }
@@ -133,30 +159,49 @@ struct SearchView: View {
             emptyState(icon: "exclamationmark.triangle", title: "Search failed", subtitle: err)
         } else if !vm.hasSearched {
             welcomeState
-        } else if vm.results.isEmpty {
-            emptyState(icon: "magnifyingglass", title: "No results", subtitle: "Try a different query or media scope.")
+        } else if vm.filteredResults.isEmpty {
+            emptyState(icon: "magnifyingglass", title: "No results", subtitle: vm.searchSourceFilter == .all ? "Try a different query or media scope." : "Try switching Source filter back to All Sources.")
         } else {
             resultsGrid
         }
     }
 
     private var resultsGrid: some View {
-        ScrollView {
-            HStack {
-                Text("\(formatCount(vm.numFound)) results")
+        let displayed = vm.filteredResults
+        return ScrollView {
+            HStack(spacing: 10) {
+                Text(displayed.count == vm.results.count
+                     ? "\(formatCount(vm.numFound)) results"
+                     : "\(displayed.count) shown · \(formatCount(vm.numFound)) total")
                     .font(.system(size: 12, weight: .semibold))
                     .foregroundStyle(Theme.textSecondary)
                 Text("· \(vm.latencyMs) ms")
                     .font(.system(size: 11).monospacedDigit())
                     .foregroundStyle(Theme.textTertiary)
                 Spacer()
+
+                if !displayed.isEmpty {
+                    Button {
+                        vm.showBatchFolderPicker = true
+                    } label: {
+                        Label("All → Folder", systemImage: "folder.badge.plus")
+                    }
+                    .buttonStyle(AccentButtonStyle(filled: false))
+
+                    Button {
+                        vm.addAllFilteredResultsToBucket()
+                    } label: {
+                        Label("All → Collection", systemImage: "square.stack.3d.up")
+                    }
+                    .buttonStyle(AccentButtonStyle(filled: false))
+                }
             }
             .padding(.horizontal, 24).padding(.top, 16).padding(.bottom, 8)
 
             switch vm.viewMode {
             case .grid:
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 170, maximum: 210), spacing: 16)], spacing: 16) {
-                    ForEach(vm.results) { item in
+                    ForEach(displayed) { item in
                         ResultCard(item: item, large: false).environmentObject(vm)
                             .onTapGesture { vm.openDetail(item) }
                     }
@@ -164,29 +209,29 @@ struct SearchView: View {
                 .padding(.horizontal, 24).padding(.bottom, 28)
             case .largeGrid:
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 280, maximum: 340), spacing: 20)], spacing: 20) {
-                    ForEach(vm.results) { item in
+                    ForEach(displayed) { item in
                         ResultCard(item: item, large: true).environmentObject(vm)
                             .onTapGesture { vm.openDetail(item) }
                     }
                 }
                 .padding(.horizontal, 24).padding(.bottom, 28)
             case .list:
-                LazyVStack(spacing: 8) {
-                    ForEach(vm.results) { item in
+                LazyVStack(spacing: 6) {
+                    ForEach(displayed) { item in
                         ResultListRow(item: item, detailed: false).environmentObject(vm)
                     }
                 }
                 .padding(.horizontal, 24).padding(.bottom, 28)
             case .detailedList:
-                LazyVStack(spacing: 10) {
-                    ForEach(vm.results) { item in
+                LazyVStack(spacing: 6) {
+                    ForEach(displayed) { item in
                         ResultListRow(item: item, detailed: true).environmentObject(vm)
                     }
                 }
                 .padding(.horizontal, 24).padding(.bottom, 28)
             }
         }
-        .id(vm.viewMode)
+        .id("\(vm.viewMode.rawValue)-\(vm.searchSourceFilter.rawValue)")
     }
 
     private var loadingState: some View {

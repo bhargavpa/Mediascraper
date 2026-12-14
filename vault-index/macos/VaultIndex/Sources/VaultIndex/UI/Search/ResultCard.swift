@@ -135,6 +135,7 @@ struct ResultListRow: View {
                             if item.avgRating > 0 { metaChip(String(format: "%.1f", item.avgRating), "star.fill") }
                             if item.itemSize > 0 { metaChip(formatBytes(item.itemSize), "externaldrive") }
                             if detailed, let fmt = item.formats.first { metaChip(fmt, "doc.badge.gearshape") }
+                            if let disc = item.discBadge { DiscBadgePill(text: disc) }
                         }
                         .foregroundStyle(Theme.textTertiary).lineLimit(1)
                     }
@@ -153,28 +154,52 @@ struct ResultListRow: View {
                 .background(Theme.accentGradient, in: Capsule())
             }
 
-            Button { vm.playBest(item) } label: {
-                Image(systemName: "play.circle.fill").font(.system(size: 22)).foregroundStyle(Theme.accent)
-            }.buttonStyle(.plain)
+            HStack(spacing: 4) {
+                VaultLogoButton(tooltip: "Play Best Stream", tint: Theme.accent) {
+                    vm.playBest(item)
+                } label: {
+                    VaultPlayLogo()
+                }
+                VaultLogoButton(tooltip: "Play Best in VLC", tint: .orange) {
+                    vm.playBest(item, using: .vlc)
+                } label: {
+                    VaultVlcConeLogo()
+                }
+                VaultLogoButton(tooltip: "Play Best in mpv", tint: .purple) {
+                    vm.playBest(item, using: .mpv)
+                } label: {
+                    VaultMpvLogo()
+                }
+                VaultLogoButton(tooltip: "Add to Folder…", tint: .cyan) {
+                    vm.folderPickerItem = item
+                } label: {
+                    Image(systemName: "folder.badge.plus")
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(Color.cyan)
+                }
+                VaultLogoButton(tooltip: vm.isFavorite(item) ? "Remove Favorite" : "Save Favorite", tint: Theme.accent) {
+                    vm.toggleFavorite(item)
+                } label: {
+                    Image(systemName: vm.isFavorite(item) ? "heart.fill" : "heart")
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(vm.isFavorite(item) ? Theme.accent : Theme.textSecondary)
+                }
 
-            Button { vm.toggleFavorite(item) } label: {
-                Image(systemName: vm.isFavorite(item) ? "heart.fill" : "heart")
-                    .font(.system(size: 16)).foregroundStyle(vm.isFavorite(item) ? Theme.accent : Theme.textSecondary)
-            }.buttonStyle(.plain)
-
-            Menu {
-                ArchiveItemContextMenu(item: item)
-            } label: {
-                Image(systemName: "ellipsis.circle")
-                    .font(.system(size: 16))
-                    .foregroundStyle(Theme.textSecondary)
+                Menu {
+                    ArchiveItemContextMenu(item: item)
+                } label: {
+                    Image(systemName: "ellipsis.circle")
+                        .font(.system(size: 15))
+                        .foregroundStyle(Theme.textSecondary)
+                        .frame(width: 24, height: 24)
+                }
+                .menuStyle(.borderlessButton)
+                .fixedSize()
+                .help("More options")
             }
-            .menuStyle(.borderlessButton)
-            .fixedSize()
-            .help("More options")
         }
-        .padding(.horizontal, 14).padding(.vertical, detailed ? 12 : 9)
-        .glassPanel(cornerRadius: 14, strong: hovering)
+        .padding(.horizontal, 12).padding(.vertical, detailed ? 9 : 7)
+        .glassPanel(cornerRadius: 12, strong: hovering)
         .onHover { hovering = $0 }
         .contextMenu { ArchiveItemContextMenu(item: item) }
     }
@@ -277,6 +302,9 @@ struct ArchiveItemContextMenu: View {
 
         Button { vm.addBestToCollection(item) } label: {
             Label("Add Best to Collection", systemImage: "plus.circle")
+        }
+        Button { vm.folderPickerItem = item } label: {
+            Label("Add Best to Folder…", systemImage: "folder.badge.plus")
         }
         Button { vm.toggleFavorite(item) } label: {
             Label(vm.isFavorite(item) ? "Remove from Favorites" : "Save to Favorites",

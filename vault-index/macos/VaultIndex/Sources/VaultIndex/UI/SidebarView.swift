@@ -35,7 +35,7 @@ struct SidebarView: View {
                     NavButton(
                         section: section,
                         isActive: vm.nav == section,
-                        badge: section == .downloads ? vm.activeDownloadCount : 0
+                        badge: badgeCount(for: section)
                     ) {
                         withAnimation(.spring(response: 0.3, dampingFraction: 0.8)) {
                             vm.nav = section
@@ -106,6 +106,14 @@ struct SidebarView: View {
         .background(ThemeKit.glassMaterial.opacity(0.4))
         .overlay(alignment: .trailing) {
             Rectangle().fill(Theme.hairline).frame(width: 1)
+        }
+    }
+    private func badgeCount(for section: NavSection) -> Int {
+        switch section {
+        case .downloads: return vm.activeDownloadCount
+        case .folders: return vm.state.folders.count
+        case .collections: return vm.activeBucket.tracks.count
+        default: return 0
         }
     }
 }

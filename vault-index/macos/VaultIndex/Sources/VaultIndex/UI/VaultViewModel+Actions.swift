@@ -411,17 +411,7 @@ extension VaultViewModel {
             guard let best = ArchiveRepository.pickBestPlayableFile(files) else {
                 self.showToast("No playable stream in \(item.title)", type: .warning); return
             }
-            let track = BucketTrack(
-                id: "t_\(UUID().uuidString)",
-                title: item.title,
-                url: best.downloadURL,
-                durationSec: best.durationSec,
-                format: best.format,
-                category: best.category,
-                identifier: item.identifier,
-                logoURL: item.thumbnailURL?.absoluteString ?? "",
-                subtitleURLs: ArchiveRepository.pickSubtitleURLs(files)
-            )
+            let track = self.addBestToCollectionTrackBuilder(item, files: files, best: best)
             self.addTracks([track])
         }
     }
@@ -434,11 +424,27 @@ extension VaultViewModel {
             durationSec: file.durationSec,
             format: file.format,
             category: file.category,
+            source: file.source,
             identifier: item.identifier,
             logoURL: item.thumbnailURL?.absoluteString ?? "",
             subtitleURLs: ArchiveRepository.pickSubtitleURLs(itemFiles)
         )
         addTracks([track])
+    }
+
+    func addBestToCollectionTrackBuilder(_ item: ArchiveItem, files: [ArchiveFile], best: ArchiveFile) -> BucketTrack {
+        BucketTrack(
+            id: "t_\(UUID().uuidString)",
+            title: item.title,
+            url: best.downloadURL,
+            durationSec: best.durationSec,
+            format: best.format,
+            category: best.category,
+            source: best.source,
+            identifier: item.identifier,
+            logoURL: item.thumbnailURL?.absoluteString ?? "",
+            subtitleURLs: ArchiveRepository.pickSubtitleURLs(files)
+        )
     }
 
     func addTracks(_ tracks: [BucketTrack]) {
@@ -451,6 +457,255 @@ extension VaultViewModel {
             b.id == active.id ? { var c = b; c.tracks += fresh; return c }() : b
         }
         persist("Added \(fresh.count) stream(s) to \"\(active.name)\"")
+    }
+
+    func addAllFilteredResultsToBucket() {
+        let items = filteredResults
+        guard !items.isEmpty else { return }
+        showToast("Resolving \(items.count) items for \"\(activeBucket.name)\"…", type: .info)
+        Task {
+            var tracks: [BucketTrack] = []
+            for item in items.prefix(50) {
+                var files = await repo.cachedItemFiles(item.identifier) ?? []
+                if files.isEmpty {
+                    files = (try? await repo.fetchItemFiles(item.identifier)) ?? []
+                }
+                if let best = ArchiveRepository.pickBestPlayableFile(files) {
+                    tracks.append(self.addBestToCollectionTrackBuilder(item, files: files, best: best))
+                }
+            }
+            if tracks.isEmpty {
+                self.showToast("No playable streams found in filtered results", type: .warning)
+            } else {
+                self.addTracks(tracks)
+            }
+        }
+    }
+
+    func moveTrackInBucket(trackID: String, delta: Int) {
+        let active = activeBucket
+        guard let idx = active.tracks.firstIndex(where: { $0.id == trackID }) else { return }
+        let target = idx + delta
+        guard active.tracks.indices.contains(target) else { return }
+        var list = active.tracks
+        list.swapAt(idx, target)
+        state.buckets = state.buckets.map { b in
+            b.id == active.id ? { var c = b; c.tracks = list; return c }() : b
+        }
+        persist(nil)
+    }
+
+    // MARK: - Folders & Hierarchies
+
+    func openFolder(_ folderID: String?) {
+        currentFolderID = folderID
+        state.activeFolderID = folderID
+        persist(nil)
+    }
+
+    func createFolder(name: String, parentID: String?) {
+        let clean = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !clean.isEmpty else { return }
+        let folder = MediaFolder(
+            id: "f_\(Int(Date().timeIntervalSince1970 * 1000))_\(Int.random(in: 100...999))",
+            name: clean,
+            parentId: parentID,
+            tracks: []
+        )
+        state.folders.append(folder)
+        persist("Created folder \"\(clean)\"")
+    }
+
+    func renameFolder(id: String, newName: String) {
+        let clean = newName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !clean.isEmpty else { return }
+        state.folders = state.folders.map { f in
+            f.id == id ? MediaFolder(id: f.id, name: clean, parentId: f.parentId, tracks: f.tracks) : f
+        }
+        persist("Renamed folder to \"\(clean)\"")
+    }
+
+    func deleteFolder(id: String) {
+        var toDelete = Set<String>()
+        var queue = [id]
+        while !queue.isEmpty {
+            let cur = queue.removeFirst()
+            if toDelete.insert(cur).inserted {
+                for child in state.folders where child.parentId == cur {
+                    queue.append(child.id)
+                }
+            }
+        }
+        state.folders.removeAll { toDelete.contains($0.id) }
+        if let cur = currentFolderID, toDelete.contains(cur) {
+            currentFolderID = nil
+            state.activeFolderID = nil
+        }
+        persist("Deleted folder")
+    }
+
+    func addTracks(_ tracks: [BucketTrack], toFolder folderID: String) {
+        guard !tracks.isEmpty,
+              let target = state.folders.first(where: { $0.id == folderID }) else { return }
+        let existing = Set(target.tracks.map(\.url))
+        let fresh = tracks.filter { !existing.contains($0.url) }
+        guard !fresh.isEmpty else {
+            showToast("Already in \"\(target.name)\"", type: .info)
+            return
+        }
+        state.folders = state.folders.map { f in
+            f.id == folderID ? MediaFolder(id: f.id, name: f.name, parentId: f.parentId, tracks: f.tracks + fresh) : f
+        }
+        persist("Added \(fresh.count) item(s) to \"\(target.name)\"")
+    }
+
+    func addBestItemToFolder(_ item: ArchiveItem, folderID: String, allFiles: Bool = false) {
+        Task {
+            var files = await repo.cachedItemFiles(item.identifier) ?? []
+            if files.isEmpty {
+                files = (try? await repo.fetchItemFiles(item.identifier)) ?? []
+            }
+            let subs = ArchiveRepository.pickSubtitleURLs(files)
+            let tracks: [BucketTrack]
+            if allFiles {
+                let playable = files.filter { ($0.category == .video || $0.category == .audio) && !$0.name.lowercased().hasSuffix(".gif") }
+                tracks = playable.map { f in
+                    BucketTrack(
+                        id: "t_\(UUID().uuidString)",
+                        title: f.title.isEmpty ? "\(item.title) — \(f.name)" : "\(item.title) — \(f.title)",
+                        url: f.downloadURL,
+                        durationSec: f.durationSec,
+                        format: f.format,
+                        category: f.category,
+                        source: f.source,
+                        identifier: item.identifier,
+                        logoURL: item.thumbnailURL?.absoluteString ?? "",
+                        subtitleURLs: subs
+                    )
+                }
+            } else if let best = ArchiveRepository.pickBestPlayableFile(files) {
+                tracks = [self.addBestToCollectionTrackBuilder(item, files: files, best: best)]
+            } else {
+                tracks = []
+            }
+            if tracks.isEmpty {
+                self.showToast("No playable stream in \(item.title)", type: .warning)
+            } else {
+                self.addTracks(tracks, toFolder: folderID)
+            }
+        }
+    }
+
+    func addAllFilteredResultsToFolder(folderID: String) {
+        let items = filteredResults
+        guard !items.isEmpty else { return }
+        showToast("Resolving \(items.count) items for folder…", type: .info)
+        Task {
+            var tracks: [BucketTrack] = []
+            for item in items.prefix(50) {
+                var files = await repo.cachedItemFiles(item.identifier) ?? []
+                if files.isEmpty {
+                    files = (try? await repo.fetchItemFiles(item.identifier)) ?? []
+                }
+                if let best = ArchiveRepository.pickBestPlayableFile(files) {
+                    tracks.append(self.addBestToCollectionTrackBuilder(item, files: files, best: best))
+                }
+            }
+            if tracks.isEmpty {
+                self.showToast("No playable streams found in filtered results", type: .warning)
+            } else {
+                self.addTracks(tracks, toFolder: folderID)
+            }
+        }
+    }
+
+    func removeTrackFromFolder(folderID: String, trackID: String) {
+        state.folders = state.folders.map { f in
+            f.id == folderID
+                ? MediaFolder(id: f.id, name: f.name, parentId: f.parentId, tracks: f.tracks.filter { $0.id != trackID })
+                : f
+        }
+        persist(nil)
+    }
+
+    func moveTrackInFolder(folderID: String, trackID: String, delta: Int) {
+        guard let folder = state.folders.first(where: { $0.id == folderID }),
+              let idx = folder.tracks.firstIndex(where: { $0.id == trackID }) else { return }
+        let target = idx + delta
+        guard folder.tracks.indices.contains(target) else { return }
+        var list = folder.tracks
+        list.swapAt(idx, target)
+        state.folders = state.folders.map { f in
+            f.id == folderID ? MediaFolder(id: f.id, name: f.name, parentId: f.parentId, tracks: list) : f
+        }
+        persist(nil)
+    }
+
+    func exportFolderM3u8(_ folder: MediaFolder) {
+        if let url = storage.exportTracksM3u8(slugBase: VaultStorage.slugify(folder.name), name: folder.name, tracks: folder.tracks) {
+            showToast("Saved \(folder.name).m3u8 to Downloads", type: .success)
+            NSWorkspace.shared.activateFileViewerSelecting([url])
+        }
+    }
+
+    func resetFolderFilters() {
+        folderQuery = ""
+        folderTypeFilter = .all
+        folderSourceFilter = .all
+        folderAudioFilter = .all
+    }
+
+    // MARK: - TV-Compatible Backup Export & Import (.json)
+
+    func exportBackupViaPanel() {
+        let panel = NSSavePanel()
+        panel.nameFieldStringValue = "vaultindex_backup.json"
+        panel.allowedContentTypes = [.json]
+        panel.title = "Export VaultIndex Full Backup (TV & Mac Compatible)"
+        if panel.runModal() == .OK, let url = panel.url {
+            if let out = storage.exportAndroidBackup(state, to: url) {
+                let bCount = state.buckets.reduce(0) { $0 + $1.tracks.count }
+                showToast("Exported \(bCount) bucket items & \(state.folders.count) folders to \(out.lastPathComponent)", type: .success)
+            } else {
+                showToast("Failed exporting backup JSON", type: .error)
+            }
+        }
+    }
+
+    func importBackupViaPanel() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.json]
+        panel.allowsMultipleSelection = false
+        panel.title = "Import VaultIndex Backup (vaultindex_backup.json)"
+        if panel.runModal() == .OK, let url = panel.url {
+            if let imported = storage.importBackup(from: url, currentSettings: state.settings) {
+                state = imported
+                viewMode = imported.settings.viewMode
+                appTheme = imported.settings.theme
+                ThemeKit.current = imported.settings.theme
+                currentFolderID = nil
+                let bCount = imported.buckets.reduce(0) { $0 + $1.tracks.count }
+                let fTracks = imported.folders.reduce(0) { $0 + $1.tracks.count }
+                showToast("Synced \(bCount) bucket items, \(imported.folders.count) folders (\(fTracks) songs), \(imported.favorites.count) favs", type: .success)
+            } else {
+                showToast("Invalid or unreadable vaultindex_backup.json", type: .error)
+            }
+        }
+    }
+
+    func importBackupFile(_ url: URL) {
+        if let imported = storage.importBackup(from: url, currentSettings: state.settings) {
+            state = imported
+            viewMode = imported.settings.viewMode
+            appTheme = imported.settings.theme
+            ThemeKit.current = imported.settings.theme
+            currentFolderID = nil
+            let bCount = imported.buckets.reduce(0) { $0 + $1.tracks.count }
+            let fTracks = imported.folders.reduce(0) { $0 + $1.tracks.count }
+            showToast("Synced \(bCount) bucket items & \(fTracks) songs from \(url.lastPathComponent)", type: .success)
+        } else {
+            showToast("Could not import \(url.lastPathComponent)", type: .error)
+        }
     }
 
     func createBucket(_ name: String) {

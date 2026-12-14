@@ -95,6 +95,33 @@ struct SettingsView: View {
                         .toggleStyle(.switch).tint(Theme.accent)
                     }
 
+                    section("Vault Backup & TV Device Sync (.json)") {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("Compatible with VaultIndex Android TV (Jio STB & Realme 4K Stick) vaultindex_backup.json.")
+                                .font(.system(size: 12))
+                                .foregroundStyle(Theme.textSecondary)
+                            Text("Indexed: \(vm.state.folders.count) folders (\(vm.totalFolderTracksCount) songs) · \(vm.activeBucket.tracks.count) in \"\(vm.activeBucket.name)\" · \(vm.state.favorites.count) favorites")
+                                .font(.system(size: 11).monospacedDigit())
+                                .foregroundStyle(Theme.textTertiary)
+                        }
+
+                        HStack(spacing: 10) {
+                            Button {
+                                vm.exportBackupViaPanel()
+                            } label: {
+                                Label("Export Full Backup (.json)", systemImage: "square.and.arrow.up")
+                            }
+                            .buttonStyle(AccentButtonStyle())
+
+                            Button {
+                                vm.importBackupViaPanel()
+                            } label: {
+                                Label("Import & Sync TV Backup (.json)", systemImage: "square.and.arrow.down")
+                            }
+                            .buttonStyle(AccentButtonStyle(filled: false))
+                        }
+                    }
+
                     section("Privacy & Security") {
                         privacyRow("No account — nothing to sign in to")
                         privacyRow("No servers — all data stays in Application Support on this Mac")

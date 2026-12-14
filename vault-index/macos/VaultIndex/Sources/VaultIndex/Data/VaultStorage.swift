@@ -139,15 +139,64 @@ struct PersistedState: Codable {
         StreamBucket(id: "default", name: "My Collection", slug: "my-collection")
     ]
     var activeBucketID: String = "default"
+    var folders: [MediaFolder] = []
+    var activeFolderID: String? = nil
+    var curatedSeedVersion: Int = 0
     var favorites: [ArchiveItem] = []
     var recentSearches: [String] = []
+    var resumePositionsMs: [String: Int64] = [:]
     var settings: AppSettings = AppSettings()
+
+    init() {}
+
+    enum CodingKeys: String, CodingKey {
+        case buckets
+        case activeBucketID, activeBucketId
+        case folders
+        case activeFolderID, activeFolderId
+        case curatedSeedVersion
+        case favorites
+        case recentSearches
+        case resumePositionsMs
+        case settings
+    }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        buckets = (try? c.decode([StreamBucket].self, forKey: .buckets)) ?? [
+            StreamBucket(id: "default", name: "My Collection", slug: "my-collection")
+        ]
+        activeBucketID = (try? c.decode(String.self, forKey: .activeBucketID))
+            ?? (try? c.decode(String.self, forKey: .activeBucketId))
+            ?? "default"
+        folders = (try? c.decode([MediaFolder].self, forKey: .folders)) ?? []
+        activeFolderID = (try? c.decodeIfPresent(String.self, forKey: .activeFolderID))
+            ?? (try? c.decodeIfPresent(String.self, forKey: .activeFolderId))
+        curatedSeedVersion = (try? c.decode(Int.self, forKey: .curatedSeedVersion)) ?? 0
+        favorites = (try? c.decode([ArchiveItem].self, forKey: .favorites)) ?? []
+        recentSearches = (try? c.decode([String].self, forKey: .recentSearches)) ?? []
+        resumePositionsMs = (try? c.decode([String: Int64].self, forKey: .resumePositionsMs)) ?? [:]
+        settings = (try? c.decode(AppSettings.self, forKey: .settings)) ?? AppSettings()
+    }
+
+    func encode(to encoder: Encoder) throws {
+        var c = encoder.container(keyedBy: CodingKeys.self)
+        try c.encode(buckets, forKey: .buckets)
+        try c.encode(activeBucketID, forKey: .activeBucketID)
+        try c.encode(folders, forKey: .folders)
+        try c.encodeIfPresent(activeFolderID, forKey: .activeFolderID)
+        try c.encode(curatedSeedVersion, forKey: .curatedSeedVersion)
+        try c.encode(favorites, forKey: .favorites)
+        try c.encode(recentSearches, forKey: .recentSearches)
+        try c.encode(resumePositionsMs, forKey: .resumePositionsMs)
+        try c.encode(settings, forKey: .settings)
+    }
 }
 
-
-/// Atomic JSON persistence to Application Support. Data never leaves the Mac.
+/// Atomic JSON persistence to Application Support + Android-compatible backup import/export. Data never leaves the Mac.
 final class VaultStorage {
     static let shared = VaultStorage()
+    static let curatedSeedVersionTarget = 2
 
     private let fileURL: URL
     private let queue = DispatchQueue(label: "vaultindex.storage")
@@ -170,6 +219,45 @@ final class VaultStorage {
         return parsed
     }
 
+    func loadAndSeed() -> PersistedState {
+        var state = load()
+        if state.curatedSeedVersion < Self.curatedSeedVersionTarget {
+            let curated = loadCuratedFoldersAsset()
+            if !curated.isEmpty {
+                state = mergeCuratedFolders(state: state, curated: curated)
+                save(state)
+            }
+        }
+        return state
+    }
+
+    func loadCuratedFoldersAsset() -> [MediaFolder] {
+        let candidates: [URL?] = [
+            Bundle.main.url(forResource: "curated_folders", withExtension: "json"),
+            Bundle.main.resourceURL?.appendingPathComponent("curated_folders.json"),
+            Bundle.module.url(forResource: "curated_folders", withExtension: "json"),
+            Bundle.module.url(forResource: "curated_folders", withExtension: "json", subdirectory: "Resources")
+        ]
+        for url in candidates.compactMap({ $0 }) {
+            if let data = try? Data(contentsOf: url),
+               let parsed = try? JSONDecoder().decode([MediaFolder].self, from: data),
+               !parsed.isEmpty {
+                return parsed
+            }
+        }
+        return []
+    }
+
+    func mergeCuratedFolders(state: PersistedState, curated: [MediaFolder]) -> PersistedState {
+        guard !curated.isEmpty else { return state }
+        let curatedIds = Set(curated.map(\.id))
+        let customFolders = state.folders.filter { !curatedIds.contains($0.id) && !$0.id.hasPrefix("curated_") }
+        var next = state
+        next.folders = curated + customFolders
+        next.curatedSeedVersion = Self.curatedSeedVersionTarget
+        return next
+    }
+
     func save(_ state: PersistedState) {
         queue.async { [fileURL] in
             guard let data = try? JSONEncoder().encode(state) else { return }
@@ -180,13 +268,134 @@ final class VaultStorage {
     }
 
     func exportBucketM3u8(_ bucket: StreamBucket) -> URL? {
+        exportTracksM3u8(slugBase: bucket.slug.isEmpty ? Self.slugify(bucket.name) : bucket.slug, name: bucket.name, tracks: bucket.tracks)
+    }
+
+    func exportTracksM3u8(slugBase: String, name: String, tracks: [BucketTrack]) -> URL? {
         let dir = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first
             ?? fileURL.deletingLastPathComponent()
-        let slug = bucket.slug.isEmpty ? Self.slugify(bucket.name) : bucket.slug
+        let slug = slugBase.isEmpty ? Self.slugify(name) : slugBase
         let out = dir.appendingPathComponent("\(slug).m3u8")
+        let bucket = StreamBucket(id: "export", name: name, slug: slug, tracks: tracks)
         let text = ArchiveRepository.buildM3u8Text(bucket)
         try? text.data(using: .utf8)?.write(to: out)
         return out
+    }
+
+    /// Exports in Android TV `PersistedVaultState` JSON schema (`vaultindex_backup.json`) so Jio STB / Realme TV can import directly.
+    func exportAndroidBackup(_ state: PersistedState, to destination: URL? = nil) -> URL? {
+        let dir = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first
+            ?? fileURL.deletingLastPathComponent()
+        let target = destination ?? dir.appendingPathComponent("vaultindex_backup.json")
+
+        func encodeTrack(_ t: BucketTrack) -> [String: Any] {
+            [
+                "id": t.id,
+                "title": t.title,
+                "url": t.url,
+                "durationSec": t.durationSec,
+                "format": t.format,
+                "category": t.category.androidRawValue,
+                "source": t.source,
+                "identifier": t.identifier,
+                "logoUrl": t.logoURL,
+                "subtitleUrls": t.subtitleURLs
+            ]
+        }
+
+        let bucketsJson: [[String: Any]] = state.buckets.map { b in
+            [
+                "id": b.id,
+                "name": b.name,
+                "slug": b.slug,
+                "tracks": b.tracks.map(encodeTrack)
+            ]
+        }
+        let foldersJson: [[String: Any]] = state.folders.map { f in
+            var dict: [String: Any] = [
+                "id": f.id,
+                "name": f.name,
+                "tracks": f.tracks.map(encodeTrack)
+            ]
+            dict["parentId"] = f.parentId ?? NSNull()
+            return dict
+        }
+
+        let favData = (try? JSONEncoder().encode(state.favorites)) ?? Data("[]".utf8)
+        let favAny = (try? JSONSerialization.jsonObject(with: favData)) ?? []
+
+        let payload: [String: Any] = [
+            "buckets": bucketsJson,
+            "activeBucketId": state.activeBucketID,
+            "folders": foldersJson,
+            "activeFolderId": state.activeFolderID ?? NSNull(),
+            "curatedSeedVersion": state.curatedSeedVersion,
+            "favorites": favAny,
+            "recentSearches": state.recentSearches,
+            "resumePositionsMs": state.resumePositionsMs,
+            "settings": [
+                "defaultPlayer": state.settings.preferredPlayer == .builtInVLC ? "LIBVLC" : "EXOPLAYER",
+                "passthroughMode": "AUTO_PASSTHROUGH",
+                "preferredLanM3u8Url": state.settings.preferredM3u8URL,
+                "deepScrapeEnabled": false,
+                "useStreamBoosterProxy": state.settings.enableStreamBooster,
+                "themeMode": state.settings.theme == .dark ? "DARK" : "LIGHT",
+                "dynamicColor": false,
+                "viewMode": state.settings.viewMode == .detailedList ? "DETAILED_LIST" : (state.settings.viewMode == .list ? "LIST" : "GRID")
+            ]
+        ]
+
+        guard let data = try? JSONSerialization.data(withJSONObject: payload, options: []) else { return nil }
+        do {
+            try data.write(to: target, options: .atomic)
+            return target
+        } catch {
+            return nil
+        }
+    }
+
+    /// Imports an Android `vaultindex_backup.json` (or Mac `state.json`), preserving valid Mac settings while syncing buckets, folders, favorites & recent searches.
+    func importBackup(from sourceURL: URL, currentSettings: AppSettings) -> PersistedState? {
+        guard let data = try? Data(contentsOf: sourceURL),
+              var parsed = try? JSONDecoder().decode(PersistedState.self, from: data)
+        else { return nil }
+
+        if parsed.buckets.isEmpty {
+            parsed.buckets = [StreamBucket(id: "default", name: "My TV Bucket", slug: "my-tv-bucket")]
+            parsed.activeBucketID = "default"
+        }
+        // Keep Mac-specific player/booster settings intact while optionally syncing theme/viewMode/m3u8 URL if present in Android backup.
+        var mergedSettings = currentSettings
+        if let rawObj = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+           let s = rawObj["settings"] as? [String: Any] {
+            if let m3u = s["preferredLanM3u8Url"] as? String, !m3u.isEmpty {
+                mergedSettings.preferredM3u8URL = m3u
+            }
+            if let booster = s["useStreamBoosterProxy"] as? Bool {
+                mergedSettings.enableStreamBooster = booster
+            }
+            if let themeStr = s["themeMode"] as? String {
+                mergedSettings.theme = themeStr.uppercased() == "LIGHT" ? .paper : .dark
+            }
+            if let vmStr = s["viewMode"] as? String {
+                switch vmStr.uppercased() {
+                case "GRID": mergedSettings.viewMode = .grid
+                case "LIST": mergedSettings.viewMode = .list
+                case "DETAILED_LIST": mergedSettings.viewMode = .detailedList
+                default: break
+                }
+            }
+        }
+        parsed.settings = mergedSettings
+
+        if parsed.folders.isEmpty || parsed.curatedSeedVersion < Self.curatedSeedVersionTarget {
+            let curated = loadCuratedFoldersAsset()
+            if !curated.isEmpty {
+                parsed = mergeCuratedFolders(state: parsed, curated: curated)
+            }
+        }
+        save(parsed)
+        return parsed
     }
 
     static func slugify(_ name: String) -> String {

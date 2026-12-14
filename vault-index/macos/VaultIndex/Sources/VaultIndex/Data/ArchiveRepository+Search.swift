@@ -104,7 +104,18 @@ extension ArchiveRepository {
             let aPix = a.width * a.height
             let bPix = b.width * b.height
             if aPix != bPix { return aPix < bPix }
+            let aDisc = ArchiveRepository.detectDiscKind(name: a.name, format: a.format) != nil ? 1 : 0
+            let bDisc = ArchiveRepository.detectDiscKind(name: b.name, format: b.format) != nil ? 1 : 0
+            if aDisc != bDisc && a.sizeBytes == b.sizeBytes { return aDisc < bDisc }
             return a.sizeBytes < b.sizeBytes
+        }
+    }
+
+    nonisolated static func filterSearchResults(_ items: [ArchiveItem], sourceFilter: FileSourceFilter) -> [ArchiveItem] {
+        switch sourceFilter {
+        case .all: return items
+        case .original: return items.filter { $0.isOriginalPreferred }
+        case .derivative: return items.filter { !$0.isOriginalPreferred }
         }
     }
 

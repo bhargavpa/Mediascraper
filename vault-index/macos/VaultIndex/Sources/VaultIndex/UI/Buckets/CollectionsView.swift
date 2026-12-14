@@ -18,6 +18,12 @@ struct CollectionsView: View {
             HStack {
                 Text("Collections").font(.system(size: 22, weight: .bold, design: .rounded)).foregroundStyle(Theme.textPrimary)
                 Spacer()
+                if !vm.activeBucket.tracks.isEmpty {
+                    Button {
+                        vm.folderPickerTracks = (title: vm.activeBucket.name, tracks: vm.activeBucket.tracks)
+                    } label: { Label("All → Folder…", systemImage: "folder.badge.plus") }
+                        .buttonStyle(AccentButtonStyle(filled: false))
+                }
                 Button { vm.exportActiveBucket() } label: { Label("Export M3U8", systemImage: "square.and.arrow.up") }
                     .buttonStyle(AccentButtonStyle(filled: false))
             }
@@ -80,32 +86,94 @@ struct TrackRow: View {
     @State private var hovering = false
 
     var body: some View {
-        HStack(spacing: 12) {
-            Text("\(index + 1)").font(.system(size: 11, weight: .bold).monospacedDigit())
-                .foregroundStyle(Theme.textTertiary).frame(width: 22)
-            Image(systemName: track.category.symbol).font(.system(size: 13)).foregroundStyle(Theme.accent)
-            Text(track.title).font(.system(size: 12.5, weight: .medium)).foregroundStyle(Theme.textPrimary).lineLimit(1)
-            Spacer()
-            Text(track.format).font(.system(size: 10.5)).foregroundStyle(Theme.textTertiary)
-            Button { vm.playTrack(track) } label: {
-                Image(systemName: "play.circle.fill").font(.system(size: 19)).foregroundStyle(Theme.accent)
-            }.buttonStyle(.plain)
-            Button { vm.removeTrack(track.id) } label: {
-                Image(systemName: "trash").font(.system(size: 13)).foregroundStyle(Theme.textSecondary)
-            }.buttonStyle(.plain)
-            Menu {
-                trackContextMenu
-            } label: {
-                Image(systemName: "ellipsis.circle")
-                    .font(.system(size: 15))
-                    .foregroundStyle(Theme.textSecondary)
+        HStack(spacing: 10) {
+            Text("#\(index + 1)").font(.system(size: 10.5, weight: .bold).monospacedDigit())
+                .foregroundStyle(Theme.textTertiary).frame(width: 28, alignment: .leading)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(track.title).font(.system(size: 12.5, weight: .medium)).foregroundStyle(Theme.textPrimary).lineLimit(1)
+                HStack(spacing: 6) {
+                    if !track.source.isEmpty {
+                        Text(track.source.uppercased())
+                            .font(.system(size: 9.5, weight: .bold))
+                            .foregroundStyle(track.source.lowercased() == "original" ? Theme.emerald : Theme.textTertiary)
+                    }
+                    if let disc = track.discBadge {
+                        DiscBadgePill(text: disc)
+                    }
+                    Text(track.format)
+                }
+                .font(.system(size: 10.5))
+                .foregroundStyle(Theme.textTertiary)
+                .lineLimit(1)
             }
-            .menuStyle(.borderlessButton)
-            .fixedSize()
-            .help("More options")
+            .frame(maxWidth: .infinity, alignment: .leading)
+
+            HStack(spacing: 4) {
+                VaultLogoButton(tooltip: "Play in Built-in Player", tint: Theme.accent) {
+                    vm.playTrack(track)
+                } label: {
+                    VaultPlayLogo()
+                }
+                VaultLogoButton(tooltip: "Open in VLC", tint: .orange) {
+                    if let url = URL(string: track.url) { vm.openExternalPlayer(.vlc, url: url, title: track.title) }
+                } label: {
+                    VaultVlcConeLogo()
+                }
+                VaultLogoButton(tooltip: "Open in mpv", tint: .purple) {
+                    if let url = URL(string: track.url) { vm.openExternalPlayer(.mpv, url: url, title: track.title) }
+                } label: {
+                    VaultMpvLogo()
+                }
+                if track.discBadge != nil {
+                    VaultLogoButton(tooltip: "Open Disc in Kodi", tint: .cyan) {
+                        if let url = URL(string: track.url) { vm.openExternalPlayer(.kodi, url: url, title: track.title) }
+                    } label: {
+                        VaultKodiLogo()
+                    }
+                }
+                VaultLogoButton(tooltip: "Save to Folder…", tint: .cyan) {
+                    vm.folderPickerTracks = (title: track.title, tracks: [track])
+                } label: {
+                    Image(systemName: "folder.badge.plus")
+                        .font(.system(size: 11.5))
+                        .foregroundStyle(Color.cyan)
+                }
+                VaultLogoButton(tooltip: "Move Up") {
+                    vm.moveTrackInBucket(trackID: track.id, delta: -1)
+                } label: {
+                    Image(systemName: "arrow.up")
+                        .font(.system(size: 10.5, weight: .bold))
+                        .foregroundStyle(Theme.textSecondary)
+                }
+                VaultLogoButton(tooltip: "Move Down") {
+                    vm.moveTrackInBucket(trackID: track.id, delta: 1)
+                } label: {
+                    Image(systemName: "arrow.down")
+                        .font(.system(size: 10.5, weight: .bold))
+                        .foregroundStyle(Theme.textSecondary)
+                }
+                VaultLogoButton(tooltip: "Remove from Collection", tint: .red) {
+                    vm.removeTrack(track.id)
+                } label: {
+                    Image(systemName: "trash")
+                        .font(.system(size: 11))
+                        .foregroundStyle(.red.opacity(0.85))
+                }
+                Menu {
+                    trackContextMenu
+                } label: {
+                    Image(systemName: "ellipsis.circle")
+                        .font(.system(size: 15))
+                        .foregroundStyle(Theme.textSecondary)
+                        .frame(width: 24, height: 24)
+                }
+                .menuStyle(.borderlessButton)
+                .fixedSize()
+                .help("More options")
+            }
         }
-        .padding(.horizontal, 14).padding(.vertical, 10)
-        .glassPanel(cornerRadius: 12, strong: hovering)
+        .padding(.horizontal, 12).padding(.vertical, 7)
+        .glassPanel(cornerRadius: 10, strong: hovering)
         .onHover { hovering = $0 }
         .contextMenu { trackContextMenu }
     }

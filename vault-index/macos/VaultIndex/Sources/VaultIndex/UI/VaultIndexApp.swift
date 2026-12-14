@@ -117,12 +117,79 @@ struct ContentHost: View {
             switch vm.nav {
             case .search: SearchView()
             case .collections: CollectionsView()
+            case .folders: FoldersView()
             case .downloads: DownloadsView()
             case .favorites: FavoritesView()
             case .settings: SettingsView()
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .sheet(item: $vm.folderPickerItem) { item in
+            FolderDestinationPickerSheet(
+                heading: "Add to Folder",
+                subtitle: item.title,
+                onSelectFolder: { folderID in
+                    vm.addBestItemToFolder(item, folderID: folderID, allFiles: false)
+                },
+                onDismiss: { vm.folderPickerItem = nil }
+            )
+            .environmentObject(vm)
+        }
+        .sheet(isPresented: Binding(
+            get: { vm.folderPickerFile != nil },
+            set: { if !$0 { vm.folderPickerFile = nil } }
+        )) {
+            if let pair = vm.folderPickerFile {
+                FolderDestinationPickerSheet(
+                    heading: "Add File to Folder",
+                    subtitle: pair.file.name.components(separatedBy: "/").last ?? pair.file.name,
+                    onSelectFolder: { folderID in
+                        let t = BucketTrack(
+                            id: "t_\(UUID().uuidString)",
+                            title: pair.file.title.isEmpty ? "\(pair.item.title) — \(pair.file.name)" : "\(pair.item.title) — \(pair.file.title)",
+                            url: pair.file.downloadURL,
+                            durationSec: pair.file.durationSec,
+                            format: pair.file.format,
+                            category: pair.file.category,
+                            source: pair.file.source,
+                            identifier: pair.item.identifier,
+                            logoURL: pair.item.thumbnailURL?.absoluteString ?? "",
+                            subtitleURLs: ArchiveRepository.pickSubtitleURLs(vm.itemFiles)
+                        )
+                        vm.addTracks([t], toFolder: folderID)
+                    },
+                    onDismiss: { vm.folderPickerFile = nil }
+                )
+                .environmentObject(vm)
+            }
+        }
+        .sheet(isPresented: Binding(
+            get: { vm.folderPickerTracks != nil },
+            set: { if !$0 { vm.folderPickerTracks = nil } }
+        )) {
+            if let bundle = vm.folderPickerTracks {
+                FolderDestinationPickerSheet(
+                    heading: "Add Streams to Folder",
+                    subtitle: "\(bundle.title) (\(bundle.tracks.count) item(s))",
+                    onSelectFolder: { folderID in
+                        vm.addTracks(bundle.tracks, toFolder: folderID)
+                    },
+                    onDismiss: { vm.folderPickerTracks = nil }
+                )
+                .environmentObject(vm)
+            }
+        }
+        .sheet(isPresented: $vm.showBatchFolderPicker) {
+            FolderDestinationPickerSheet(
+                heading: "Add All Filtered Results to Folder",
+                subtitle: "\(vm.filteredResults.count) results will resolve best stream & save into chosen folder",
+                onSelectFolder: { folderID in
+                    vm.addAllFilteredResultsToFolder(folderID: folderID)
+                },
+                onDismiss: { vm.showBatchFolderPicker = false }
+            )
+            .environmentObject(vm)
+        }
     }
 }
 

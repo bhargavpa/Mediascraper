@@ -14,6 +14,9 @@ let package = Package(
                 .product(name: "VLCKitSPM", package: "vlckit-spm")
             ],
             path: "Sources/VaultIndex",
+            resources: [
+                .process("Resources")
+            ],
             linkerSettings: [
                 .linkedFramework("AVKit")
             ]

@@ -17,18 +17,6 @@ private enum FileSortMode: String, CaseIterable, Identifiable {
     }
 }
 
-private enum FileSourceFilter: String, CaseIterable, Identifiable {
-    case all, original, derivative
-    var id: String { rawValue }
-    var label: String {
-        switch self {
-        case .all: return "All Sources"
-        case .original: return "Original Only"
-        case .derivative: return "Derivatives Only"
-        }
-    }
-}
-
 private enum FileResolutionFilter: String, CaseIterable, Identifiable {
     case all, uhd4k, fhd1080, hd720, sd
     var id: String { rawValue }
@@ -217,6 +205,32 @@ struct DetailView: View {
             Button {
                 vm.addBestToCollection(item)
             } label: { Label("Add Best to Collection", systemImage: "plus") }
+                .buttonStyle(AccentButtonStyle(filled: false))
+            Button {
+                let subs = ArchiveRepository.pickSubtitleURLs(vm.itemFiles)
+                let bundle = filteredFiles
+                    .filter { ($0.category == .video || $0.category == .audio) && !$0.name.lowercased().hasSuffix(".gif") }
+                    .map { f in
+                        BucketTrack(
+                            id: "t_\(UUID().uuidString)",
+                            title: f.title.isEmpty ? "\(item.title) — \(f.name)" : "\(item.title) — \(f.title)",
+                            url: f.downloadURL,
+                            durationSec: f.durationSec,
+                            format: f.format,
+                            category: f.category,
+                            source: f.source,
+                            identifier: item.identifier,
+                            logoURL: item.thumbnailURL?.absoluteString ?? "",
+                            subtitleURLs: subs
+                        )
+                    }
+                if bundle.isEmpty {
+                    vm.showToast("No playable streams match current filters", type: .warning)
+                } else {
+                    vm.folderPickerTracks = (title: item.title, tracks: bundle)
+                    vm.closeDetail()
+                }
+            } label: { Label("All → Folder…", systemImage: "folder.badge.plus") }
                 .buttonStyle(AccentButtonStyle(filled: false))
             Spacer()
             Text(filteredFiles.count == vm.itemFiles.count
@@ -441,37 +455,81 @@ struct FileRow: View {
                     .font(.system(size: 12.5, weight: .medium)).foregroundStyle(Theme.textPrimary).lineLimit(1)
                 HStack(spacing: 8) {
                     Text(file.format).font(.system(size: 10.5))
+                    if !file.source.isEmpty {
+                        Text(file.source.uppercased())
+                            .font(.system(size: 9.5, weight: .bold))
+                            .foregroundStyle(file.source == "original" ? Theme.emerald : Theme.textTertiary)
+                    }
+                    if let disc = file.discBadge {
+                        DiscBadgePill(text: disc)
+                    }
                     if file.sizeBytes > 0 { Text(formatBytes(file.sizeBytes)).font(.system(size: 10.5).monospacedDigit()) }
                     if file.width > 0 { Text("\(file.width)×\(file.height)").font(.system(size: 10.5).monospacedDigit()) }
                 }.foregroundStyle(Theme.textTertiary)
             }
             Spacer()
-            if file.category == .video || file.category == .audio {
-                Button { vm.playFile(file, itemTitle: item.title, item: item) } label: {
-                    Image(systemName: "play.circle.fill").font(.system(size: 20)).foregroundStyle(Theme.accent)
-                }.buttonStyle(.plain)
-                Button { vm.addFileToCollection(file, item: item) } label: {
-                    Image(systemName: "plus.circle").font(.system(size: 18)).foregroundStyle(Theme.textSecondary)
-                }.buttonStyle(.plain)
+            HStack(spacing: 4) {
+                if file.category == .video || file.category == .audio {
+                    VaultLogoButton(tooltip: "Play in Built-in Player", tint: Theme.accent) {
+                        vm.playFile(file, itemTitle: item.title, item: item)
+                    } label: {
+                        VaultPlayLogo()
+                    }
+                    VaultLogoButton(tooltip: "Open in VLC", tint: .orange) {
+                        vm.playFile(file, itemTitle: item.title, item: item, using: .vlc)
+                    } label: {
+                        VaultVlcConeLogo()
+                    }
+                    VaultLogoButton(tooltip: "Open in mpv", tint: .purple) {
+                        vm.playFile(file, itemTitle: item.title, item: item, using: .mpv)
+                    } label: {
+                        VaultMpvLogo()
+                    }
+                    if file.discBadge != nil {
+                        VaultLogoButton(tooltip: "Open Disc in Kodi", tint: .cyan) {
+                            vm.playFile(file, itemTitle: item.title, item: item, using: .kodi)
+                        } label: {
+                            VaultKodiLogo()
+                        }
+                    }
+                    VaultLogoButton(tooltip: "Add to Folder…", tint: .cyan) {
+                        vm.folderPickerFile = (item: item, file: file)
+                        vm.closeDetail()
+                    } label: {
+                        Image(systemName: "folder.badge.plus")
+                            .font(.system(size: 11.5))
+                            .foregroundStyle(Color.cyan)
+                    }
+                    VaultLogoButton(tooltip: "Add to Active Collection", tint: Theme.accent) {
+                        vm.addFileToCollection(file, item: item)
+                    } label: {
+                        Image(systemName: "square.stack.3d.up.fill")
+                            .font(.system(size: 11))
+                            .foregroundStyle(Theme.textSecondary)
+                    }
+                }
+                VaultLogoButton(tooltip: "Download file (8-thread fast)") {
+                    vm.downloadFile(file, itemTitle: item.title)
+                } label: {
+                    Image(systemName: "arrow.down.circle")
+                        .font(.system(size: 12))
+                        .foregroundStyle(Theme.textSecondary)
+                }
+                Menu {
+                    fileContextMenu
+                } label: {
+                    Image(systemName: "ellipsis.circle")
+                        .font(.system(size: 15))
+                        .foregroundStyle(Theme.textSecondary)
+                        .frame(width: 24, height: 24)
+                }
+                .menuStyle(.borderlessButton)
+                .fixedSize()
+                .help("More options")
             }
-            Button { vm.downloadFile(file, itemTitle: item.title) } label: {
-                Image(systemName: "arrow.down.circle").font(.system(size: 18)).foregroundStyle(Theme.textSecondary)
-            }
-            .buttonStyle(.plain)
-            .help("Download file (8-thread fast)")
-            Menu {
-                fileContextMenu
-            } label: {
-                Image(systemName: "ellipsis.circle")
-                    .font(.system(size: 17))
-                    .foregroundStyle(Theme.textSecondary)
-            }
-            .menuStyle(.borderlessButton)
-            .fixedSize()
-            .help("More options")
         }
-        .padding(.horizontal, 14).padding(.vertical, 10)
-        .glassPanel(cornerRadius: 12, strong: hovering)
+        .padding(.horizontal, 12).padding(.vertical, 7)
+        .glassPanel(cornerRadius: 10, strong: hovering)
         .onHover { hovering = $0 }
         .contextMenu { fileContextMenu }
     }

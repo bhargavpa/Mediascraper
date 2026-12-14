@@ -59,6 +59,11 @@ final class VLCPlayerController: NSObject, ObservableObject {
     @Published var currentAudioTrackID: Int32 = -1
     @Published var subtitleTracks: [TrackOption] = []
     @Published var currentSubtitleTrackID: Int32 = -1
+    @Published var discTitles: [TrackOption] = []
+    @Published var currentTitleIndex: Int32 = -1
+    @Published var discChapters: [TrackOption] = []
+    @Published var currentChapterIndex: Int32 = -1
+    @Published var isDiscStream: Bool = false
     @Published var errorMessage: String?
     @Published var detectedTracksSummary: [String] = []
     @Published var videoCodecBadge: String = ""
@@ -98,6 +103,11 @@ final class VLCPlayerController: NSObject, ObservableObject {
         }
         audioTracks = []
         subtitleTracks = []
+        discTitles = []
+        discChapters = []
+        currentTitleIndex = -1
+        currentChapterIndex = -1
+        isDiscStream = ArchiveRepository.detectDiscKind(name: url.lastPathComponent, format: "") != nil
         detectedTracksSummary = []
         videoCodecBadge = ""
         audioCodecBadge = ""
@@ -193,6 +203,31 @@ final class VLCPlayerController: NSObject, ObservableObject {
         currentSubtitleTrackID = id
     }
 
+    func selectTitle(_ idx: Int32) {
+        player.currentTitleIndex = idx
+        currentTitleIndex = idx
+        refreshDiscMetadata()
+    }
+
+    func selectChapter(_ idx: Int32) {
+        player.currentChapterIndex = idx
+        currentChapterIndex = idx
+    }
+
+    func previousChapter() {
+        player.previousChapter()
+        currentChapterIndex = player.currentChapterIndex
+    }
+
+    func nextChapter() {
+        player.nextChapter()
+        currentChapterIndex = player.currentChapterIndex
+    }
+
+    func discNavigate(_ action: VLCMediaPlaybackNavigationAction) {
+        player.perform(action)
+    }
+
     func stop() {
         player.delegate = nil
         player.stop()
@@ -265,6 +300,39 @@ final class VLCPlayerController: NSObject, ObservableObject {
             if !vBadge.isEmpty { videoCodecBadge = vBadge }
             if !aBadge.isEmpty { audioCodecBadge = aBadge }
         }
+        refreshDiscMetadata()
+    }
+
+    private func refreshDiscMetadata() {
+        let titleCount = player.numberOfTitles
+        if titleCount > 0, let rawTitles = player.titleDescriptions as? [[String: Any]] {
+            discTitles = rawTitles.enumerated().map { idx, info in
+                let rawName = (info[VLCTitleDescriptionName] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                let isMenu = (info[VLCTitleDescriptionIsMenu] as? NSNumber)?.boolValue ?? false
+                let label = rawName.isEmpty ? (isMenu ? "Menu \(idx + 1)" : "Title \(idx + 1)") : (isMenu ? "\(rawName) (Menu)" : rawName)
+                return TrackOption(id: Int32(idx), name: label)
+            }
+            currentTitleIndex = player.currentTitleIndex
+        } else {
+            discTitles = []
+            currentTitleIndex = -1
+        }
+
+        let activeTitle = player.currentTitleIndex
+        if activeTitle >= 0, let rawChapters = player.chapterDescriptions(ofTitle: activeTitle) as? [[String: Any]] {
+            discChapters = rawChapters.enumerated().map { idx, info in
+                let rawName = (info[VLCChapterDescriptionName] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+                let label = rawName.isEmpty ? "Chapter \(idx + 1)" : rawName
+                return TrackOption(id: Int32(idx), name: label)
+            }
+            currentChapterIndex = player.currentChapterIndex
+        } else {
+            discChapters = []
+            currentChapterIndex = -1
+        }
+        if !discTitles.isEmpty || !discChapters.isEmpty {
+            isDiscStream = true
+        }
     }
 
     private func fourCC(_ code: UInt32) -> String {
@@ -324,6 +392,19 @@ extension VLCPlayerController: VLCMediaPlayerDelegate {
             if self.audioTracks.isEmpty || self.videoCodecBadge.isEmpty {
                 self.refreshTracksAndInfo()
             }
+        }
+    }
+
+    nonisolated func mediaPlayerTitleChanged(_ aNotification: Notification) {
+        Task { @MainActor [weak self] in
+            self?.refreshDiscMetadata()
+        }
+    }
+
+    nonisolated func mediaPlayerChapterChanged(_ aNotification: Notification) {
+        Task { @MainActor [weak self] in
+            guard let self else { return }
+            self.currentChapterIndex = self.player.currentChapterIndex
         }
     }
 }
@@ -611,6 +692,10 @@ struct PlayerOverlay: View {
 
                 // Subtitle selector
                 subtitleMenu
+                    .layoutPriority(1)
+
+                // Disc Titles / Chapters / Menu Navigation (for ISO / DVD / Blu-ray / multi-chapter MKV)
+                discMenu
                     .layoutPriority(1)
 
                 // Speed selector
@@ -934,6 +1019,57 @@ struct PlayerOverlay: View {
             .menuStyle(.borderlessButton)
             .fixedSize()
             .help("Select subtitles")
+        }
+    }
+
+    @ViewBuilder
+    private var discMenu: some View {
+        if vm.nowPlayingUseVLC && (vlc.isDiscStream || vlc.discTitles.count > 1 || vlc.discChapters.count > 1) {
+            Menu {
+                if !vlc.discTitles.isEmpty {
+                    Menu("Titles (\(vlc.discTitles.count))") {
+                        ForEach(vlc.discTitles) { title in
+                            Button {
+                                vlc.selectTitle(title.id)
+                            } label: {
+                                HStack {
+                                    Text(title.name)
+                                    if title.id == vlc.currentTitleIndex { Image(systemName: "checkmark") }
+                                }
+                            }
+                        }
+                    }
+                }
+                if !vlc.discChapters.isEmpty {
+                    Menu("Chapters (\(vlc.discChapters.count))") {
+                        ForEach(vlc.discChapters) { ch in
+                            Button {
+                                vlc.selectChapter(ch.id)
+                            } label: {
+                                HStack {
+                                    Text(ch.name)
+                                    if ch.id == vlc.currentChapterIndex { Image(systemName: "checkmark") }
+                                }
+                            }
+                        }
+                    }
+                    Button { vlc.previousChapter() } label: { Label("Previous Chapter", systemImage: "backward.end") }
+                    Button { vlc.nextChapter() } label: { Label("Next Chapter", systemImage: "forward.end") }
+                    Divider()
+                }
+                Section("Disc Menu Navigation") {
+                    Button { vlc.discNavigate(.activate) } label: { Label("Menu Select / OK", systemImage: "return") }
+                    Button { vlc.discNavigate(.up) } label: { Label("Menu Up", systemImage: "arrow.up") }
+                    Button { vlc.discNavigate(.down) } label: { Label("Menu Down", systemImage: "arrow.down") }
+                    Button { vlc.discNavigate(.left) } label: { Label("Menu Left", systemImage: "arrow.left") }
+                    Button { vlc.discNavigate(.right) } label: { Label("Menu Right", systemImage: "arrow.right") }
+                }
+            } label: {
+                playerPill(symbol: "opticaldisc", text: vlc.discChapters.count > 1 ? "Disc (\(vlc.discChapters.count)ch)" : "Disc")
+            }
+            .menuStyle(.borderlessButton)
+            .fixedSize()
+            .help("ISO / DVD / Blu-ray titles, chapters & disc menu controls")
         }
     }
 

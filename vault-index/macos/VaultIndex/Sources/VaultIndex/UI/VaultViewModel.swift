@@ -2,12 +2,13 @@ import SwiftUI
 import AVFoundation
 
 enum NavSection: String, CaseIterable, Identifiable {
-    case search, collections, downloads, favorites, settings
+    case search, collections, folders, downloads, favorites, settings
     var id: String { rawValue }
     var label: String {
         switch self {
         case .search: return "Search & Rank"
         case .collections: return "Collections"
+        case .folders: return "Folders"
         case .downloads: return "Downloads"
         case .favorites: return "Favorites"
         case .settings: return "Settings"
@@ -17,6 +18,7 @@ enum NavSection: String, CaseIterable, Identifiable {
         switch self {
         case .search: return "magnifyingglass"
         case .collections: return "square.stack.3d.up"
+        case .folders: return "folder"
         case .downloads: return "arrow.down.circle"
         case .favorites: return "heart"
         case .settings: return "gearshape"
@@ -33,6 +35,7 @@ final class VaultViewModel: ObservableObject {
     @Published var query: String = ""
     @Published var scope: MediaScope = .all
     @Published var sortMode: SortMode = .composite
+    @Published var searchSourceFilter: FileSourceFilter = .all
 
     @Published var searching = false
     @Published var hasSearched = false
@@ -46,6 +49,17 @@ final class VaultViewModel: ObservableObject {
     @Published var filesError: String?
     @Published var itemFiles: [ArchiveFile] = []
     @Published var fileCategoryFilter: FileCategory?
+
+    // Folders & Hierarchies
+    @Published var currentFolderID: String? = nil
+    @Published var folderQuery: String = ""
+    @Published var folderTypeFilter: FolderTypeFilter = .all
+    @Published var folderSourceFilter: FileSourceFilter = .all
+    @Published var folderAudioFilter: FolderAudioCodecFilter = .all
+    @Published var folderPickerItem: ArchiveItem?
+    @Published var folderPickerFile: (item: ArchiveItem, file: ArchiveFile)?
+    @Published var folderPickerTracks: (title: String, tracks: [BucketTrack])?
+    @Published var showBatchFolderPicker: Bool = false
 
     @Published var state: PersistedState
     let toastManager = ToastStackManager()
@@ -75,15 +89,153 @@ final class VaultViewModel: ObservableObject {
     private var searchTask: Task<Void, Never>?
 
     init() {
-        let loaded = storage.load()
+        let loaded = storage.loadAndSeed()
         self.state = loaded
         self.viewMode = loaded.settings.viewMode
         self.appTheme = loaded.settings.theme
         ThemeKit.current = loaded.settings.theme
     }
 
+    var filteredResults: [ArchiveItem] {
+        ArchiveRepository.filterSearchResults(results, sourceFilter: searchSourceFilter)
+    }
+
     var activeBucket: StreamBucket {
         state.buckets.first(where: { $0.id == state.activeBucketID }) ?? state.buckets[0]
+    }
+
+    var totalFolderTracksCount: Int {
+        state.folders.reduce(0) { $0 + $1.tracks.count }
+    }
+
+    var rootFolders: [MediaFolder] {
+        state.folders.filter { $0.parentId == nil }
+    }
+
+    var currentFolder: MediaFolder? {
+        guard let id = currentFolderID else { return nil }
+        return state.folders.first { $0.id == id }
+    }
+
+    func subfolders(of parentID: String?) -> [MediaFolder] {
+        state.folders.filter { $0.parentId == parentID }
+    }
+
+    func recursiveTrackCount(for folderID: String) -> Int {
+        var visited = Set<String>()
+        var queue = [folderID]
+        var total = 0
+        while !queue.isEmpty {
+            let cur = queue.removeFirst()
+            guard visited.insert(cur).inserted else { continue }
+            if let f = state.folders.first(where: { $0.id == cur }) {
+                total += f.tracks.count
+            }
+            for child in state.folders where child.parentId == cur {
+                queue.append(child.id)
+            }
+        }
+        return total
+    }
+
+    func breadcrumbFolders() -> [MediaFolder] {
+        var chain: [MediaFolder] = []
+        var curID = currentFolderID
+        var guardSet = Set<String>()
+        while let id = curID, guardSet.insert(id).inserted,
+              let f = state.folders.first(where: { $0.id == id }) {
+            chain.append(f)
+            curID = f.parentId
+        }
+        return chain.reversed()
+    }
+
+    func folderFullPath(_ folderID: String) -> String {
+        var parts: [String] = []
+        var curID: String? = folderID
+        var guardSet = Set<String>()
+        while let id = curID, guardSet.insert(id).inserted,
+              let f = state.folders.first(where: { $0.id == id }) {
+            parts.append(f.name)
+            curID = f.parentId
+        }
+        return parts.reversed().joined(separator: " / ")
+    }
+
+    var isFolderFiltering: Bool {
+        !folderQuery.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            || folderTypeFilter != .all
+            || folderSourceFilter != .all
+            || folderAudioFilter != .all
+    }
+
+    var folderSearchMatches: [FolderSearchMatch] {
+        let all = state.folders
+        let scoped: [MediaFolder]
+        if let rootID = currentFolderID {
+            var ids = Set<String>()
+            var queue = [rootID]
+            while !queue.isEmpty {
+                let cur = queue.removeFirst()
+                if ids.insert(cur).inserted {
+                    for child in all where child.parentId == cur {
+                        queue.append(child.id)
+                    }
+                }
+            }
+            scoped = all.filter { ids.contains($0.id) }
+        } else {
+            scoped = all
+        }
+
+        let tokens = folderQuery
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .lowercased()
+            .split(whereSeparator: { $0.isWhitespace })
+            .map(String.init)
+
+        var out: [FolderSearchMatch] = []
+        for folder in scoped where !folder.tracks.isEmpty {
+            let path = folderFullPath(folder.id)
+            for track in folder.tracks {
+                switch folderTypeFilter {
+                case .all: break
+                case .video: if track.category != .video { continue }
+                case .audio: if track.category != .audio { continue }
+                case .other: if track.category == .video || track.category == .audio { continue }
+                }
+                switch folderSourceFilter {
+                case .all: break
+                case .original: if track.source.lowercased() != "original" { continue }
+                case .derivative: if track.source.lowercased() == "original" { continue }
+                }
+                if folderAudioFilter != .all {
+                    let hayAudio = "\(track.format) \(track.title)".lowercased()
+                    switch folderAudioFilter {
+                    case .all: break
+                    case .surround51Plus:
+                        let cues = ["5.1", "7.1", "6ch", "8ch", "5ch", "surround", "atmos", "dts", "truehd", "dd+", "eac3", "ac3", "dolby"]
+                        if !cues.contains(where: { hayAudio.contains($0) }) { continue }
+                    case .atmosTrueHD:
+                        if !(hayAudio.contains("atmos") || hayAudio.contains("truehd")) { continue }
+                    case .dts:
+                        if !hayAudio.contains("dts") { continue }
+                    case .dolby:
+                        let cues = ["dolby", "dd+", "ac3", "eac3"]
+                        if !cues.contains(where: { hayAudio.contains($0) }) { continue }
+                    case .flacPcm:
+                        let cues = ["flac", "pcm", "lpcm", "wav"]
+                        if !cues.contains(where: { hayAudio.contains($0) }) { continue }
+                    }
+                }
+                if !tokens.isEmpty {
+                    let hay = "\(track.title) \(track.format) \(track.identifier) \(track.source) \(path)".lowercased()
+                    if !tokens.allSatisfy({ hay.contains($0) }) { continue }
+                }
+                out.append(FolderSearchMatch(folder: folder, folderPath: path, track: track))
+            }
+        }
+        return out
     }
 
     func isFavorite(_ item: ArchiveItem) -> Bool {
