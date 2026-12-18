@@ -23,9 +23,4 @@ vaultindex-direct/
 
 # Rust build outputs & Office lock files
 **/rust/**/target/
-**/server/target/
 **/~$*
-
-# Device Hub runtime state & uploaded APKs
-device-hub/data/
-device-hub/apks/
