@@ -1,0 +1,1755 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>VaultHub — Device Discovery, Inspector & APK Studio</title>
+  <style>
+    /* Zero external assets: native system sans/mono stack + D3 Motion Pro neutral studio tokens */
+    :root, [data-theme="dark"] {
+      --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+      --font-mono: "SF Mono", ui-monospace, Menlo, Consolas, monospace;
+
+      --bg-app: #09090B;
+      --bg-window: #0F0F12;
+      --bg-card: #141417;
+      --bg-elevated: #1C1C20;
+      --bg-input: #101014;
+      --bg-hover: rgba(255, 255, 255, 0.06);
+
+      --border-subtle: rgba(255, 255, 255, 0.08);
+      --border-medium: rgba(255, 255, 255, 0.14);
+      --border-focus: rgba(59, 130, 246, 0.65);
+
+      --text-primary: #F4F4F5;
+      --text-secondary: #9095A2;
+      --text-muted: #5A6070;
+
+      --signal: #2563EB;
+      --signal-bright: #3B82F6;
+      --signal-subtle: rgba(37, 99, 235, 0.16);
+      --emerald: #22C55E;
+      --emerald-subtle: rgba(34, 197, 94, 0.15);
+      --amber: #F59E0B;
+      --amber-subtle: rgba(245, 158, 11, 0.15);
+      --teal: #14B8A6;
+      --teal-subtle: rgba(20, 184, 166, 0.15);
+      --rose: #E11D48;
+      --rose-subtle: rgba(225, 29, 72, 0.15);
+
+      --r-card: 22px;
+      --r-sheet: 20px;
+      --r-panel: 16px;
+      --r-tile: 12px;
+      --r-row: 10px;
+      --r-sm: 8px;
+      --r-pill: 9999px;
+
+      --shadow-card: 0 1px 2px rgba(0,0,0,0.45), 0 12px 28px -8px rgba(0,0,0,0.55);
+      --shadow-float: 0 20px 50px rgba(0,0,0,0.65);
+    }
+
+    [data-theme="light"] {
+      --bg-app: #F7F7F5;
+      --bg-window: #EEEEEC;
+      --bg-card: #FFFFFF;
+      --bg-elevated: #FFFFFF;
+      --bg-input: #FFFFFF;
+      --bg-hover: rgba(0, 0, 0, 0.04);
+
+      --border-subtle: rgba(0, 0, 0, 0.07);
+      --border-medium: rgba(0, 0, 0, 0.13);
+      --border-focus: rgba(37, 99, 235, 0.55);
+
+      --text-primary: #141416;
+      --text-secondary: #5C5C58;
+      --text-muted: #8B8B87;
+
+      --signal: #2F5BFF;
+      --signal-bright: #2563EB;
+      --signal-subtle: #EEF2FF;
+      --emerald: #059669;
+      --emerald-subtle: #D1FAE5;
+      --amber: #D97706;
+      --amber-subtle: #FEF3C7;
+      --teal: #0D9488;
+      --teal-subtle: #CCFBF1;
+      --rose: #E11D48;
+      --rose-subtle: #FFE4E6;
+
+      --shadow-card: 0 1px 2px rgba(0,0,0,0.04), 0 8px 24px -4px rgba(0,0,0,0.07);
+      --shadow-float: 0 16px 40px rgba(0,0,0,0.14);
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      height: 100%;
+      background: var(--bg-app);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      line-height: 1.45;
+      overflow: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .tnum { font-variant-numeric: tabular-nums; }
+    .mono { font-family: var(--font-mono); }
+
+    /* App Shell Layout (Desktop Sidebar + Mobile Bottom Dock) */
+    .shell {
+      display: grid;
+      grid-template-columns: 248px 1fr;
+      height: 100dvh;
+      width: 100vw;
+      overflow: hidden;
+    }
+
+    .sidebar {
+      background: var(--bg-window);
+      border-right: 1px solid var(--border-subtle);
+      display: flex;
+      flex-direction: column;
+      padding: 20px 14px 16px;
+      gap: 14px;
+      z-index: 5;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      padding: 2px 4px;
+    }
+    .brand-icon {
+      width: 36px; height: 36px;
+      border-radius: var(--r-row);
+      background: linear-gradient(135deg, var(--signal-bright), var(--signal));
+      display: grid; place-items: center;
+      color: #fff;
+      box-shadow: 0 6px 18px rgba(37, 99, 235, 0.42);
+      flex-shrink: 0;
+    }
+    .brand-title { font-weight: 700; font-size: 15.5px; letter-spacing: -0.02em; }
+    .brand-sub { font-size: 11px; color: var(--text-secondary); display: flex; align-items: center; gap: 5px; }
+    .dot-live { width: 6px; height: 6px; border-radius: 50%; background: var(--emerald); }
+
+    .cmd-trigger {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 8px 11px;
+      border-radius: var(--r-row);
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-secondary);
+      cursor: pointer;
+      font-size: 12.5px; font-weight: 500;
+    }
+    .cmd-trigger:hover { border-color: var(--border-medium); color: var(--text-primary); }
+    .kbd {
+      font-family: var(--font-mono); font-size: 10px; font-weight: 700;
+      padding: 2px 6px; border-radius: 5px;
+      background: var(--border-subtle); color: var(--text-muted);
+    }
+
+    /* Gliding Nav Rail */
+    .nav-list { position: relative; display: flex; flex-direction: column; gap: 4px; }
+    .nav-pill-bg {
+      position: absolute; left: 0; right: 0; top: 0;
+      height: 38px;
+      border-radius: var(--r-row);
+      background: var(--bg-elevated);
+      border: 1px solid rgba(59, 130, 246, 0.42);
+      pointer-events: none;
+      will-change: transform;
+    }
+    .nav-pill-bg::before {
+      content: ""; position: absolute; left: -3px; top: 9px; bottom: 9px;
+      width: 3px; border-radius: 99px;
+      background: var(--signal-bright);
+    }
+    .nav-btn {
+      position: relative; z-index: 1;
+      display: flex; align-items: center; gap: 10px;
+      height: 38px; padding: 0 12px;
+      border-radius: var(--r-row);
+      border: none; background: transparent;
+      color: var(--text-secondary);
+      font-size: 13px; font-weight: 500; cursor: pointer;
+      text-align: left; width: 100%;
+    }
+    .nav-btn.active { color: var(--text-primary); font-weight: 600; }
+    .nav-btn:hover:not(.active) { color: var(--text-primary); }
+    .nav-badge {
+      margin-left: auto;
+      font-size: 10.5px; font-weight: 700;
+      padding: 2px 7px; border-radius: var(--r-pill);
+      background: var(--border-subtle); color: var(--text-secondary);
+    }
+    .nav-btn.active .nav-badge {
+      background: var(--signal); color: #fff;
+    }
+
+    .sidebar-foot { margin-top: auto; display: flex; flex-direction: column; gap: 8px; }
+    .lan-card {
+      background: var(--bg-card); border: 1px solid var(--border-subtle);
+      border-radius: var(--r-tile); padding: 10px 11px;
+      font-size: 11px; color: var(--text-secondary);
+    }
+    .lan-url { font-family: var(--font-mono); font-size: 10.5px; color: var(--signal-bright); word-break: break-all; margin-top: 3px; user-select: all; }
+
+    /* Main Workspace */
+    .workspace {
+      display: flex; flex-direction: column;
+      height: 100dvh; overflow: hidden;
+      position: relative;
+    }
+
+    .topbar {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 12px; padding: 16px 24px;
+      border-bottom: 1px solid var(--border-subtle);
+      flex-shrink: 0;
+    }
+    .topbar-left h1 { font-size: clamp(17px, 2vw, 21px); font-weight: 700; letter-spacing: -0.025em; }
+    .topbar-sub { font-size: 12px; color: var(--text-secondary); margin-top: 1px; }
+    .topbar-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+      height: 36px; padding: 0 14px;
+      border-radius: var(--r-pill);
+      border: 1px solid var(--border-medium);
+      background: var(--bg-card); color: var(--text-primary);
+      font-size: 12.5px; font-weight: 600;
+      cursor: pointer; white-space: nowrap;
+      will-change: transform;
+    }
+    .btn:hover { background: var(--bg-elevated); border-color: var(--border-medium); }
+    .btn-primary {
+      background: linear-gradient(135deg, var(--signal-bright), var(--signal));
+      border-color: rgba(59, 130, 246, 0.5);
+      color: #fff;
+    }
+    .btn-primary:hover { filter: brightness(1.06); }
+    .btn-danger {
+      background: var(--rose-subtle); border-color: rgba(225, 29, 72, 0.35); color: var(--rose);
+    }
+    .btn-sm { height: 30px; padding: 0 11px; font-size: 11.5px; }
+    .btn-icon { width: 34px; height: 34px; padding: 0; border-radius: var(--r-row); }
+
+    .scroll-area {
+      flex: 1; overflow-y: auto; overflow-x: hidden;
+      padding: 20px 24px 96px;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    /* Morph Island (Live Scan / Install HUD) */
+    .morph-island {
+      position: fixed; top: 14px; left: 50%;
+      transform: translate3d(-50%, -80px, 0) scale(0.92);
+      opacity: 0; pointer-events: none;
+      z-index: 80;
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-medium);
+      border-radius: var(--r-pill);
+      padding: 8px 16px;
+      display: flex; align-items: center; gap: 10px;
+      box-shadow: var(--shadow-float);
+      max-width: min(460px, 90vw);
+      will-change: transform, opacity;
+    }
+    .morph-island.visible { pointer-events: auto; }
+    .radar-dot {
+      width: 9px; height: 9px; border-radius: 50%;
+      background: var(--signal-bright); position: relative; flex-shrink: 0;
+    }
+    .radar-dot::after {
+      content: ""; position: absolute; inset: -5px;
+      border-radius: 50%; border: 1.5px solid var(--signal-bright);
+      animation: radarPulse 1.3s cubic-bezier(0.2, 0.8, 0.3, 1) infinite;
+    }
+    @keyframes radarPulse {
+      0% { transform: scale(0.6); opacity: 0.9; }
+      100% { transform: scale(2.1); opacity: 0; }
+    }
+
+    /* Paired / Saved Devices Grid */
+    .section-head {
+      display: flex; align-items: center; justify-content: space-between;
+      margin: 4px 0 12px; gap: 10px;
+    }
+    .section-label {
+      font-size: 11px; font-weight: 700; letter-spacing: 0.08em;
+      text-transform: uppercase; color: var(--text-muted);
+      display: flex; align-items: center; gap: 8px;
+    }
+    .device-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(305px, 1fr));
+      gap: 14px;
+      margin-bottom: 24px;
+    }
+
+    .device-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--r-card);
+      padding: 16px;
+      box-shadow: var(--shadow-card);
+      cursor: pointer;
+      display: flex; flex-direction: column; gap: 12px;
+      position: relative;
+      will-change: transform;
+    }
+    .device-card:hover { border-color: var(--border-medium); background: var(--bg-elevated); }
+    .device-card.selected { border-color: var(--signal-bright); }
+    .device-card.offline { opacity: 0.78; }
+
+    .dev-top { display: flex; align-items: flex-start; gap: 12px; }
+    .dev-avatar {
+      width: 44px; height: 44px; border-radius: var(--r-tile);
+      background: var(--signal-subtle); color: var(--signal-bright);
+      display: grid; place-items: center; flex-shrink: 0;
+    }
+    .dev-avatar.offline { background: var(--border-subtle); color: var(--text-muted); }
+    .dev-name { font-size: 15px; font-weight: 700; letter-spacing: -0.015em; }
+    .dev-sub { font-size: 11.5px; color: var(--text-secondary); margin-top: 2px; }
+
+    .status-pill {
+      margin-left: auto; flex-shrink: 0;
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 3px 9px; border-radius: var(--r-pill);
+      font-size: 10.5px; font-weight: 700;
+    }
+    .status-pill.online { background: var(--emerald-subtle); color: var(--emerald); }
+    .status-pill.offline { background: var(--border-subtle); color: var(--text-muted); }
+    .status-pill.unauthorized { background: var(--amber-subtle); color: var(--amber); }
+
+    .chip-row { display: flex; flex-wrap: wrap; gap: 6px; }
+    .chip {
+      font-size: 11px; font-weight: 600;
+      padding: 3px 8px; border-radius: var(--r-sm);
+      background: var(--bg-window); border: 1px solid var(--border-subtle);
+      color: var(--text-secondary);
+    }
+    .chip.accent { background: var(--signal-subtle); color: var(--signal-bright); border-color: transparent; }
+    .chip.good { background: var(--emerald-subtle); color: var(--emerald); border-color: transparent; }
+    .chip.teal { background: var(--teal-subtle); color: var(--teal); border-color: transparent; }
+    .chip.warn { background: var(--amber-subtle); color: var(--amber); border-color: transparent; }
+
+    .dev-foot {
+      display: flex; align-items: center; justify-content: space-between;
+      padding-top: 10px; border-top: 1px solid var(--border-subtle);
+      font-size: 11.5px; color: var(--text-muted);
+    }
+
+    /* Full Device Inspector Modal / Drawer */
+    .inspector-backdrop {
+      position: fixed; inset: 0;
+      background: rgba(0,0,0,0.58);
+      z-index: 60;
+      display: none; align-items: center; justify-content: center;
+      padding: 16px;
+      opacity: 0;
+      will-change: opacity;
+    }
+    .inspector-backdrop.open { display: flex; }
+
+    .inspector-sheet {
+      width: min(980px, 100%);
+      height: min(86dvh, 840px);
+      background: var(--bg-card);
+      border: 1px solid var(--border-medium);
+      border-radius: var(--r-sheet);
+      box-shadow: var(--shadow-float);
+      display: flex; flex-direction: column; overflow: hidden;
+      will-change: transform, opacity;
+    }
+
+    .sheet-head {
+      display: flex; align-items: center; gap: 14px;
+      padding: 16px 20px; border-bottom: 1px solid var(--border-subtle);
+      flex-shrink: 0;
+    }
+
+    .tab-bar {
+      position: relative;
+      display: flex; gap: 4px; padding: 6px;
+      margin: 12px 20px 0;
+      background: var(--bg-window);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--r-tile);
+      overflow-x: auto; flex-shrink: 0;
+    }
+    .tab-glider {
+      position: absolute; top: 6px; left: 6px; height: 30px;
+      border-radius: var(--r-sm);
+      background: var(--signal);
+      pointer-events: none;
+      will-change: transform, width;
+    }
+    .tab-btn {
+      position: relative; z-index: 1;
+      height: 30px; padding: 0 12px;
+      border: none; background: transparent;
+      color: var(--text-secondary);
+      font-size: 12px; font-weight: 600; cursor: pointer;
+      white-space: nowrap; border-radius: var(--r-sm);
+    }
+    .tab-btn.active { color: #fff; }
+
+    .sheet-body {
+      flex: 1; overflow-y: auto; padding: 18px 20px 24px;
+    }
+
+    .spec-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(225px, 1fr));
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    .spec-box {
+      background: var(--bg-window);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--r-tile);
+      padding: 11px 13px;
+    }
+    .spec-k { font-size: 10.5px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; }
+    .spec-v { font-size: 13.5px; font-weight: 700; margin-top: 3px; word-break: break-word; }
+
+    .meter-bar {
+      height: 8px; border-radius: 99px;
+      background: var(--border-subtle); overflow: hidden; margin-top: 8px;
+    }
+    .meter-fill { height: 100%; border-radius: 99px; background: var(--signal-bright); transition: width 0.35s cubic-bezier(0.2, 0.8, 0.2, 1); }
+
+    /* APK Library Cards */
+    .drop-zone {
+      border: 1.5px dashed var(--border-medium);
+      border-radius: var(--r-panel);
+      padding: 16px 18px;
+      background: var(--bg-card);
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 14px; flex-wrap: wrap; margin-bottom: 16px;
+      transition: border-color 0.2s, transform 0.2s;
+    }
+    .drop-zone.dragover {
+      border-color: var(--signal-bright);
+      background: var(--signal-subtle);
+      transform: scale(1.01);
+    }
+
+    .apk-row {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--r-panel);
+      padding: 12px 14px;
+      display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+      margin-bottom: 8px;
+    }
+    .apk-row:hover { border-color: var(--border-medium); }
+    .apk-icon {
+      width: 38px; height: 38px; border-radius: var(--r-row);
+      background: var(--teal-subtle); color: var(--teal);
+      display: grid; place-items: center; flex-shrink: 0; font-weight: 800; font-size: 13px;
+    }
+
+    /* Remote D-Pad Grid */
+    .dpad-wrap {
+      display: grid; grid-template-columns: repeat(3, 52px); gap: 8px;
+      justify-content: center; margin: 10px auto;
+    }
+    .dpad-btn {
+      width: 52px; height: 46px; border-radius: var(--r-tile);
+      background: var(--bg-window); border: 1px solid var(--border-medium);
+      color: var(--text-primary); font-weight: 700; cursor: pointer;
+      display: grid; place-items: center;
+    }
+    .dpad-btn.ok { background: var(--signal); color: #fff; border-color: var(--signal-bright); }
+    .dpad-btn:active { transform: scale(0.92); }
+
+    /* Hold-to-Confirm button */
+    .hold-btn { position: relative; overflow: hidden; }
+    .hold-fill {
+      position: absolute; inset: 0; background: rgba(225, 29, 72, 0.35);
+      transform-origin: left center; transform: scaleX(0); pointer-events: none;
+    }
+
+    /* Command Palette */
+    .palette-backdrop {
+      position: fixed; inset: 0; z-index: 95;
+      background: rgba(0,0,0,0.58);
+      display: none; align-items: flex-start; justify-content: center;
+      padding-top: min(14vh, 110px); padding-inline: 16px;
+    }
+    .palette-backdrop.open { display: flex; }
+    .palette-card {
+      width: min(580px, 100%);
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-medium);
+      border-radius: var(--r-sheet);
+      box-shadow: var(--shadow-float);
+      overflow: hidden;
+    }
+    .palette-input {
+      width: 100%; padding: 14px 16px; border: none; outline: none;
+      background: transparent; color: var(--text-primary);
+      font-size: 14.5px; font-weight: 500;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+    .palette-list { max-height: 340px; overflow-y: auto; padding: 8px; }
+    .palette-item {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 10px; padding: 9px 12px; border-radius: var(--r-row);
+      cursor: pointer; border: none; background: transparent;
+      color: var(--text-primary); width: 100%; text-align: left;
+    }
+    .palette-item:hover, .palette-item.active { background: var(--signal-subtle); }
+
+    /* Pair IP Popover / Input */
+    .input {
+      height: 36px; padding: 0 12px;
+      border-radius: var(--r-row);
+      background: var(--bg-input);
+      border: 1px solid var(--border-medium);
+      color: var(--text-primary);
+      font-size: 13px; outline: none;
+    }
+    .input:focus { border-color: var(--signal-bright); }
+
+    /* Mobile / Tablet Responsive Dock */
+    .mobile-dock { display: none; }
+    @media (max-width: 860px) {
+      .shell { grid-template-columns: 1fr; }
+      .sidebar { display: none; }
+      .topbar { padding: 14px 16px; }
+      .scroll-area { padding: 14px 16px calc(86px + env(safe-area-inset-bottom)); }
+      .device-grid { grid-template-columns: 1fr; }
+      .inspector-sheet { height: 92dvh; border-radius: 18px; }
+      .mobile-dock {
+        position: fixed; left: 12px; right: 12px;
+        bottom: calc(10px + env(safe-area-inset-bottom));
+        height: 58px; padding: 5px;
+        background: var(--bg-elevated);
+        border: 1px solid var(--border-medium);
+        border-radius: var(--r-pill);
+        box-shadow: var(--shadow-float);
+        display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px;
+        z-index: 40;
+      }
+      .dock-btn {
+        border: none; background: transparent; color: var(--text-secondary);
+        border-radius: var(--r-pill); font-size: 11.5px; font-weight: 600;
+        display: flex; flex-direction: column; align-items: center; justify-content: center;
+        gap: 2px; cursor: pointer;
+      }
+      .dock-btn.active { background: var(--signal); color: #fff; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="morph-island" id="morphIsland" role="status" aria-live="polite">
+    <span class="radar-dot"></span>
+    <span id="morphText" style="font-size: 12px; font-weight: 600;">Scanning LAN…</span>
+  </div>
+
+  <div class="shell">
+    <!-- Desktop Studio Rail -->
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-icon">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="2" y="7" width="20" height="13" rx="2"/><polyline points="17 2 12 7 7 2"/>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-title">VaultHub</div>
+          <div class="brand-sub"><span class="dot-live"></span> 120Hz Device Studio</div>
+        </div>
+      </div>
+
+      <button class="cmd-trigger" onclick="openPalette()">
+        <span>Quick Jump…</span>
+        <span class="kbd">⌘K</span>
+      </button>
+
+      <nav class="nav-list" id="navList">
+        <div class="nav-pill-bg" id="navPillBg"></div>
+        <button class="nav-btn active" data-view="devices" onclick="switchView('devices')">
+          <span>Devices</span>
+          <span class="nav-badge tnum" id="navDevCount">0</span>
+        </button>
+        <button class="nav-btn" data-view="apks" onclick="switchView('apks')">
+          <span>APKs & Push</span>
+          <span class="nav-badge tnum" id="navApkCount">0</span>
+        </button>
+        <button class="nav-btn" data-view="pair" onclick="switchView('pair')">
+          <span>Pair / Settings</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-foot">
+        <div class="lan-card" id="lanInfoCard">
+          <div style="font-weight:700; color: var(--text-primary);">Open on Mobile / Tablet</div>
+          <div class="lan-url" id="lanUrlText">Loading LAN IP…</div>
+        </div>
+        <button class="btn" style="width:100%;" onclick="toggleTheme()">
+          <span id="themeLabel">Switch to Light</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="workspace">
+      <header class="topbar">
+        <div class="topbar-left">
+          <h1 id="pageTitle">Saved & Live Devices</h1>
+          <div class="topbar-sub tnum" id="pageSubtitle">Remembered Android TVs & Sticks auto-load instantly like Bluetooth devices.</div>
+        </div>
+        <div class="topbar-actions">
+          <button class="btn" onclick="openPairDialog()">+ Pair IP</button>
+          <button class="btn btn-primary" id="syncBtn" onclick="triggerScan()">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/>
+            </svg>
+            <span id="syncBtnLabel">Sync ADB</span>
+          </button>
+        </div>
+      </header>
+
+      <div class="scroll-area" id="mainScroll">
+        <!-- VIEW 1: DEVICES -->
+        <section id="view-devices">
+          <div class="section-head">
+            <div class="section-label">
+              <span>Connected Now</span>
+              <span class="chip good tnum" id="onlineCountPill">0 Online</span>
+            </div>
+            <div style="display:flex; gap:8px; align-items:center;">
+              <input class="input" id="deviceFilterInput" placeholder="Filter devices…" style="width:170px; height:32px; font-size:12px;" oninput="renderDevices()" />
+            </div>
+          </div>
+          <div class="device-grid" id="onlineDevicesGrid"></div>
+
+          <div class="section-head" id="offlineHeader" style="display:none;">
+            <div class="section-label">
+              <span>Previously Paired / Offline</span>
+              <span class="chip tnum" id="offlineCountPill">0</span>
+            </div>
+          </div>
+          <div class="device-grid" id="offlineDevicesGrid"></div>
+        </section>
+
+        <!-- VIEW 2: UNIVERSAL APK LIBRARY & BATCH PUSH -->
+        <section id="view-apks" style="display:none;">
+          <div class="drop-zone" id="apkDropZone">
+            <div>
+              <div style="font-weight:700; font-size:14px;">Universal APK Library — Stremio, Nuvio, BitChord, VyseTV, VaultIndex & Any APK</div>
+              <div style="font-size:12px; color:var(--text-secondary); margin-top:3px;">
+                Drag & drop <span class="mono">.apk</span> files here, auto-load from Downloads/Releases, or fetch from a public HTTPS APK URL.
+              </div>
+            </div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+              <input type="file" id="apkFileInput" accept=".apk" multiple style="display:none;" onchange="uploadApkFiles(this.files)" />
+              <button class="btn btn-primary" onclick="document.getElementById('apkFileInput').click()">Upload .apk</button>
+              <button class="btn" onclick="refreshApks()">Rescan Folders</button>
+            </div>
+          </div>
+
+          <div style="display:flex; gap:8px; margin-bottom:16px; flex-wrap:wrap;">
+            <input class="input" id="apkUrlInput" placeholder="Paste direct HTTPS .apk link (e.g. Stremio, Nuvio release asset)…" style="flex:1; min-width:240px;" />
+            <button class="btn" onclick="fetchApkFromUrl()">Fetch to Library</button>
+          </div>
+
+          <div class="section-head">
+            <div class="section-label">Target TVs for 1-Click Batch Push</div>
+            <div style="display:flex; gap:6px;">
+              <button class="btn btn-sm" onclick="selectAllOnlineForPush(true)">Select All Online</button>
+              <button class="btn btn-sm" onclick="selectAllOnlineForPush(false)">Clear</button>
+            </div>
+          </div>
+          <div class="chip-row" id="batchTargetChips" style="margin-bottom:18px;"></div>
+
+          <div class="section-head">
+            <div class="section-label">Available APKs (<span id="apkTotalLabel" class="tnum">0</span>)</div>
+            <input class="input" id="apkFilterInput" placeholder="Search Stremio, Nuvio, BitChord, VyseTV…" style="width:240px; height:32px; font-size:12px;" oninput="renderApks()" />
+          </div>
+          <div id="apkList"></div>
+        </section>
+
+        <!-- VIEW 3: PAIR & SETTINGS -->
+        <section id="view-pair" style="display:none;">
+          <div class="spec-grid" style="grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));">
+            <div class="spec-box" style="padding:18px;">
+              <div class="spec-k">Manual ADB Connect</div>
+              <div style="font-size:12.5px; color:var(--text-secondary); margin:6px 0 12px;">
+                Enter IP (and optional port, default <span class="mono">5555</span>) to pair any Android TV, Fire TV, Google TV, Jio STB, or Android 11+ wireless debugging port.
+              </div>
+              <div style="display:flex; gap:8px;">
+                <input class="input" id="manualHostInput" placeholder="192.168.0.9 or 192.168.0.15:5555" style="flex:1;" />
+                <button class="btn btn-primary" onclick="connectManualHost()">Connect</button>
+              </div>
+            </div>
+
+            <div class="spec-box" style="padding:18px;">
+              <div class="spec-k">LAN Access Across Devices</div>
+              <div style="font-size:12.5px; color:var(--text-secondary); margin:6px 0 10px;">
+                Open any of these URLs on your phone, iPad, or Windows PC while connected to your home Wi-Fi:
+              </div>
+              <div id="settingsLanList" class="mono" style="font-size:12px; color:var(--signal-bright); line-height:1.8;"></div>
+            </div>
+
+            <div class="spec-box" style="padding:18px;">
+              <div class="spec-k">Studio Appearance & Physics</div>
+              <div style="font-size:12.5px; color:var(--text-secondary); margin:6px 0 12px;">
+                Powered by D3 Motion Pro spring physics running natively on display VSync (up to 120Hz ProMotion).
+              </div>
+              <button class="btn" onclick="toggleTheme()">Toggle Dark / Daylight Theme</button>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <!-- Mobile Bottom Rubber Dock -->
+  <nav class="mobile-dock">
+    <button class="dock-btn active" data-view="devices" onclick="switchView('devices')">
+      <span>Devices</span>
+    </button>
+    <button class="dock-btn" data-view="apks" onclick="switchView('apks')">
+      <span>APKs</span>
+    </button>
+    <button class="dock-btn" data-view="pair" onclick="switchView('pair')">
+      <span>Pair</span>
+    </button>
+  </nav>
+
+  <!-- Device Full Technical Inspector Drawer -->
+  <div class="inspector-backdrop" id="inspectorBackdrop" onclick="if(event.target===this) closeInspector()">
+    <div class="inspector-sheet" id="inspectorSheet">
+      <div class="sheet-head">
+        <div class="dev-avatar" id="inspAvatar">TV</div>
+        <div style="min-width:0; flex:1;">
+          <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+            <span id="inspTitle" style="font-size:17px; font-weight:700; letter-spacing:-0.02em;">Device</span>
+            <span id="inspStatus" class="status-pill online">Online</span>
+          </div>
+          <div id="inspMeta" class="tnum" style="font-size:12px; color:var(--text-secondary); margin-top:2px;">—</div>
+        </div>
+        <button class="btn btn-sm" onclick="renameActiveDevice()">Rename</button>
+        <button class="btn btn-sm btn-primary" id="refreshSpecsBtn" onclick="deepInspectActive()">Refresh Info</button>
+        <button class="btn btn-icon" onclick="closeInspector()" aria-label="Close">✕</button>
+      </div>
+
+      <div class="tab-bar" id="inspTabBar">
+        <div class="tab-glider" id="tabGlider"></div>
+        <button class="tab-btn active" data-tab="overview" onclick="switchInspTab('overview')">Overview & OS</button>
+        <button class="tab-btn" data-tab="hardware" onclick="switchInspTab('hardware')">SoC, RAM & Storage</button>
+        <button class="tab-btn" data-tab="media" onclick="switchInspTab('media')">Display, HDR & Codecs</button>
+        <button class="tab-btn" data-tab="network" onclick="switchInspTab('network')">Network & Props</button>
+        <button class="tab-btn" data-tab="apps" onclick="switchInspTab('apps')">Installed Apps</button>
+        <button class="tab-btn" data-tab="remote" onclick="switchInspTab('remote')">Remote & Push APK</button>
+      </div>
+
+      <div class="sheet-body" id="inspBody"></div>
+    </div>
+  </div>
+
+  <!-- ⌘K Command Palette -->
+  <div class="palette-backdrop" id="paletteBackdrop" onclick="if(event.target===this) closePalette()">
+    <div class="palette-card" id="paletteCard">
+      <input class="palette-input" id="paletteInput" placeholder="Type device name, app (Stremio, Nuvio, BitChord), or action…" oninput="renderPalette()" />
+      <div class="palette-list" id="paletteList"></div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. D3 MOTION PRO ENGINE (Inlined d3motion-core.js + 120Hz Spring Loop)
+    // =========================================================================
+    const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
+    const SPRING_PRESETS = {
+      follow: { stiffness: 900, damping: 50 },
+      settle: { stiffness: 280, damping: 22 },
+      soft:   { stiffness: 260, damping: 24 },
+      lead:   { stiffness: 620, damping: 36 },
+      trail:  { stiffness: 190, damping: 19 },
+      pop:    { stiffness: 520, damping: 16 },
+    };
+
+    function createSpring(initial = 0, preset = 'settle') {
+      const cfg = typeof preset === 'string' ? { ...SPRING_PRESETS[preset] } : { ...preset };
+      let x = initial, v = 0, target = initial;
+      return {
+        get value() { return x; },
+        setTarget(next, overridePreset) {
+          target = next;
+          if (overridePreset && SPRING_PRESETS[overridePreset]) {
+            cfg.stiffness = SPRING_PRESETS[overridePreset].stiffness;
+            cfg.damping = SPRING_PRESETS[overridePreset].damping;
+          }
+          wakeSpringLoop();
+        },
+        snap(next) { x = next; target = next; v = 0; },
+        step(dt) {
+          const steps = Math.max(1, Math.ceil(dt / (1 / 120)));
+          const h = dt / steps;
+          for (let i = 0; i < steps; i++) {
+            const force = -cfg.stiffness * (x - target) - cfg.damping * v;
+            v += force * h;
+            x += v * h;
+          }
+          return x;
+        },
+        isSettled(eps = 0.01) {
+          return Math.abs(x - target) < eps && Math.abs(v) < eps;
+        }
+      };
+    }
+
+    const activeSprings = [];
+    let rafActive = false;
+    let lastRafMs = 0;
+
+    function registerSpring(initial, preset, onUpdate) {
+      const s = createSpring(initial, preset);
+      activeSprings.push({ spring: s, onUpdate });
+      return s;
+    }
+
+    function wakeSpringLoop() {
+      if (rafActive) return;
+      rafActive = true;
+      lastRafMs = performance.now();
+      requestAnimationFrame(tickSprings);
+    }
+
+    function tickSprings(now) {
+      const dt = Math.min(0.05, Math.max(0.001, (now - lastRafMs) / 1000));
+      lastRafMs = now;
+      let anyMoving = false;
+      for (const item of activeSprings) {
+        if (!item.spring.isSettled(0.02)) {
+          item.spring.step(dt);
+          item.onUpdate(item.spring.value);
+          anyMoving = true;
+        } else {
+          item.spring.snap(item.spring.value);
+        }
+      }
+      if (anyMoving) {
+        requestAnimationFrame(tickSprings);
+      } else {
+        rafActive = false;
+      }
+    }
+
+    // Spring-driven Nav Pill, Tab Glider, Morph Island, and Inspector Sheet
+    const navPillY = registerSpring(0, 'lead', (y) => {
+      const el = document.getElementById('navPillBg');
+      if (el) el.style.transform = `translate3d(0, ${y.toFixed(2)}px, 0)`;
+    });
+    const tabX = registerSpring(0, 'lead', updateTabGliderStyle);
+    const tabW = registerSpring(110, 'trail', updateTabGliderStyle);
+    function updateTabGliderStyle() {
+      const el = document.getElementById('tabGlider');
+      if (el) {
+        el.style.transform = `translate3d(${tabX.value.toFixed(2)}px, 0, 0)`;
+        el.style.width = `${Math.max(40, tabW.value).toFixed(2)}px`;
+      }
+    }
+    const morphY = registerSpring(-80, 'soft', (y) => {
+      const el = document.getElementById('morphIsland');
+      if (el) el.style.transform = `translate3d(-50%, ${y.toFixed(2)}px, 0)`;
+    });
+    const sheetScale = registerSpring(0.95, 'soft', (s) => {
+      const el = document.getElementById('inspectorSheet');
+      if (el) el.style.transform = `scale(${s.toFixed(4)})`;
+    });
+
+    // =========================================================================
+    // 2. APPLICATION STATE & LIVE SSE
+    // =========================================================================
+    let state = {
+      view: 'devices',
+      devices: [],
+      apks: [],
+      lanIps: [],
+      port: 8790,
+      selectedDeviceId: null,
+      inspectorTab: 'overview',
+      selectedPushTargets: new Set(),
+      scanning: false,
+      appFilter: '',
+      theme: localStorage.getItem('vh_theme') || 'dark',
+    };
+
+    document.documentElement.setAttribute('data-theme', state.theme);
+    updateThemeLabel();
+
+    let morphTimer = null;
+    function showMorph(text, autoHideMs = 0) {
+      const el = document.getElementById('morphIsland');
+      document.getElementById('morphText').textContent = text;
+      el.classList.add('visible');
+      el.style.opacity = '1';
+      morphY.setTarget(0, 'soft');
+      if (morphTimer) clearTimeout(morphTimer);
+      if (autoHideMs > 0) {
+        morphTimer = setTimeout(hideMorph, autoHideMs);
+      }
+    }
+    function hideMorph() {
+      const el = document.getElementById('morphIsland');
+      morphY.setTarget(-80, 'soft');
+      el.style.opacity = '0';
+      el.classList.remove('visible');
+    }
+
+    async function init() {
+      try {
+        const res = await fetch('/api/bootstrap');
+        const data = await res.json();
+        state.devices = data.devices || [];
+        state.apks = data.apks || [];
+        state.lanIps = data.lanIps || [];
+        state.port = data.port || 8790;
+        for (const d of state.devices) {
+          if (d.status === 'online') state.selectedPushTargets.add(d.id);
+        }
+        renderAll();
+        updateLanUI();
+      } catch (e) {
+        showMorph('Could not reach VaultHub server', 3000);
+      }
+
+      // Subscribe to real-time SSE scan & install updates
+      const es = new EventSource('/api/events');
+      es.onmessage = async (ev) => {
+        try {
+          const msg = JSON.parse(ev.data);
+          if (msg.event === 'scan_started') {
+            state.scanning = true;
+            document.getElementById('syncBtnLabel').textContent = 'Scanning…';
+            showMorph('Scanning LAN for Android TVs & ADB devices…');
+          } else if (msg.event === 'scan_progress') {
+            showMorph(msg.data.stage || 'Scanning…');
+          } else if (msg.event === 'scan_completed') {
+            state.scanning = false;
+            document.getElementById('syncBtnLabel').textContent = 'Sync ADB';
+            showMorph(`Sync complete · ${msg.data.online_count} online (${msg.data.duration_ms}ms)`, 2400);
+          } else if (msg.event === 'devices_updated' || msg.event === 'device_inspected') {
+            const r = await fetch('/api/devices');
+            state.devices = await r.json();
+            for (const d of state.devices) {
+              if (d.status === 'online') state.selectedPushTargets.add(d.id);
+            }
+            renderDevices();
+            renderBatchTargets();
+            if (state.selectedDeviceId) renderInspectorBody();
+          } else if (msg.event === 'install_progress') {
+            const d = msg.data;
+            showMorph(`${d.apkName} → ${d.deviceName}: ${d.status}`, d.success === null ? 0 : 3200);
+          }
+        } catch {}
+      };
+    }
+
+    function updateLanUI() {
+      const urls = state.lanIps.map(ip => `http://${ip}:${state.port}`);
+      document.getElementById('lanUrlText').textContent = urls[0] || `http://localhost:${state.port}`;
+      document.getElementById('settingsLanList').innerHTML = urls.length
+        ? urls.map(u => `<div>${esc(u)}</div>`).join('')
+        : `<div>http://localhost:${state.port}</div>`;
+    }
+
+    function renderAll() {
+      renderDevices();
+      renderApks();
+      renderBatchTargets();
+      updateNavCounts();
+      positionNavPill();
+    }
+
+    function updateNavCounts() {
+      document.getElementById('navDevCount').textContent = state.devices.length;
+      document.getElementById('navApkCount').textContent = state.apks.length;
+    }
+
+    function switchView(view) {
+      state.view = view;
+      document.querySelectorAll('.nav-btn, .dock-btn').forEach(b => {
+        b.classList.toggle('active', b.dataset.view === view);
+      });
+      ['devices', 'apks', 'pair'].forEach(v => {
+        document.getElementById(`view-${v}`).style.display = (v === view) ? 'block' : 'none';
+      });
+      const titles = {
+        devices: ['Saved & Live Devices', 'Remembered Android TVs & Sticks auto-load instantly like Bluetooth devices.'],
+        apks: ['Universal APK Library & Push', 'Push or update Stremio, Nuvio, BitChord, VyseTV, VaultIndex, or any dropped .apk in 1 click.'],
+        pair: ['Pair & Studio Settings', 'Connect ADB endpoints manually, copy mobile LAN URLs, or switch Dark / Daylight theme.'],
+      };
+      document.getElementById('pageTitle').textContent = titles[view][0];
+      document.getElementById('pageSubtitle').textContent = titles[view][1];
+      positionNavPill();
+    }
+
+    function positionNavPill() {
+      const btn = document.querySelector(`.nav-btn[data-view="${state.view}"]`);
+      if (btn) navPillY.setTarget(btn.offsetTop, 'lead');
+    }
+
+    function toggleTheme() {
+      state.theme = state.theme === 'dark' ? 'light' : 'dark';
+      localStorage.setItem('vh_theme', state.theme);
+      document.documentElement.setAttribute('data-theme', state.theme);
+      updateThemeLabel();
+    }
+    function updateThemeLabel() {
+      const el = document.getElementById('themeLabel');
+      if (el) el.textContent = state.theme === 'dark' ? 'Daylight Theme' : 'Studio Dark';
+    }
+
+    // =========================================================================
+    // 3. DEVICES LIST + MAGNETIC PHYSICS
+    // =========================================================================
+    function renderDevices() {
+      updateNavCounts();
+      const q = (document.getElementById('deviceFilterInput')?.value || '').trim().toLowerCase();
+      const filtered = state.devices.filter(d => {
+        if (!q) return true;
+        const name = (d.customAlias || d.friendlyName || '').toLowerCase();
+        return name.includes(q) || d.ip.includes(q) || (d.model || '').toLowerCase().includes(q) || (d.manufacturer || '').toLowerCase().includes(q);
+      });
+
+      const online = filtered.filter(d => d.status !== 'offline');
+      const offline = filtered.filter(d => d.status === 'offline');
+
+      document.getElementById('onlineCountPill').textContent = `${online.filter(d => d.status === 'online').length} Online`;
+      const onlineEl = document.getElementById('onlineDevicesGrid');
+      const offlineEl = document.getElementById('offlineDevicesGrid');
+      const offlineHdr = document.getElementById('offlineHeader');
+
+      onlineEl.innerHTML = online.length
+        ? online.map(renderDeviceCardHtml).join('')
+        : `<div class="spec-box" style="grid-column:1/-1; padding:22px; text-align:center;">
+             <div style="font-weight:700; margin-bottom:4px;">No active ADB devices reachable right now</div>
+             <div style="font-size:12px; color:var(--text-secondary);">Make sure your TV is awake, Network Debugging is on, or click <b>+ Pair IP</b> / pause Mac VPN if active.</div>
+           </div>`;
+
+      if (offline.length > 0) {
+        offlineHdr.style.display = 'flex';
+        document.getElementById('offlineCountPill').textContent = offline.length;
+        offlineEl.innerHTML = offline.map(renderDeviceCardHtml).join('');
+      } else {
+        offlineHdr.style.display = 'none';
+        offlineEl.innerHTML = '';
+      }
+
+      bindMagneticCards();
+    }
+
+    function renderDeviceCardHtml(d) {
+      const name = d.customAlias || d.friendlyName || d.model || d.ip;
+      const isOff = d.status === 'offline';
+      const specs = d.specs;
+      const statusLabel = d.status === 'online' ? 'Connected' : (d.status === 'unauthorized' ? 'Accept TV Prompt' : 'Saved · Offline');
+      const chips = [];
+      if (specs) {
+        if (specs.androidVersion) chips.push(`<span class="chip accent">Android ${esc(specs.androidVersion)}</span>`);
+        if (specs.ramTotalMb) chips.push(`<span class="chip tnum">${(specs.ramTotalMb / 1024).toFixed(1)} GB RAM</span>`);
+        if (specs.displayWidth && specs.displayHeight) {
+          const hz = specs.currentRefreshHz ? ` ${Math.round(specs.currentRefreshHz)}Hz` : '';
+          chips.push(`<span class="chip tnum">${specs.displayWidth}×${specs.displayHeight}${hz}</span>`);
+        }
+        if (specs.hdrCapabilities && specs.hdrCapabilities.length) {
+          chips.push(`<span class="chip teal">${esc(specs.hdrCapabilities[0])}</span>`);
+        }
+        if (specs.audioBitstreamFormats && specs.audioBitstreamFormats.some(f => f.includes('Atmos') || f.includes('TrueHD') || f.includes('DTS'))) {
+          chips.push(`<span class="chip good">Atmos / DTS Bitstream</span>`);
+        }
+        if (specs.primaryAbi) chips.push(`<span class="chip mono">${esc(specs.primaryAbi)}</span>`);
+      } else {
+        chips.push(`<span class="chip">${isOff ? 'Cached device' : 'Tap to inspect specs'}</span>`);
+      }
+
+      const iconSvg = d.deviceKind === 'stb'
+        ? `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="8" width="20" height="8" rx="2"/><circle cx="7" cy="12" r="1"/><line x1="11" y1="12" x2="17" y2="12"/></svg>`
+        : `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="18" x2="12" y2="21"/></svg>`;
+
+      return `
+        <article class="device-card ${isOff ? 'offline' : ''}" data-dev-id="${esc(d.id)}" onclick="openInspector('${esc(d.id)}')">
+          <div class="dev-top">
+            <div class="dev-avatar ${isOff ? 'offline' : ''}">${iconSvg}</div>
+            <div style="min-width:0;">
+              <div class="dev-name">${esc(name)}</div>
+              <div class="dev-sub mono">${esc(d.ip)}:${d.port} · ${esc(d.manufacturer || d.brand || 'Android')}</div>
+            </div>
+            <span class="status-pill ${d.status}">${statusLabel}</span>
+          </div>
+          <div class="chip-row">${chips.join('')}</div>
+          <div class="dev-foot">
+            <span class="tnum">${d.status === 'online' ? 'Live telemetry ready' : 'Last seen ' + timeAgo(d.lastSeenMs)}</span>
+            <span style="color:var(--signal-bright); font-weight:600;">Inspect Info & Apps →</span>
+          </div>
+        </article>
+      `;
+    }
+
+    function bindMagneticCards() {
+      if (window.matchMedia('(pointer: coarse)').matches) return;
+      document.querySelectorAll('.device-card').forEach(card => {
+        if (card.dataset.magBound) return;
+        card.dataset.magBound = '1';
+        const sx = registerSpring(0, 'follow', (v) => applyCardTransform(card, v, card._sy.value));
+        const sy = registerSpring(0, 'follow', (v) => applyCardTransform(card, sx.value, v));
+        card._sx = sx; card._sy = sy;
+        card.addEventListener('pointermove', (e) => {
+          const r = card.getBoundingClientRect();
+          const nx = ((e.clientX - r.left) / r.width - 0.5) * 2;
+          const ny = ((e.clientY - r.top) / r.height - 0.5) * 2;
+          sx.setTarget(nx * 3.5, 'follow');
+          sy.setTarget(ny * 3.5, 'follow');
+        });
+        card.addEventListener('pointerleave', () => {
+          sx.setTarget(0, 'settle');
+          sy.setTarget(0, 'settle');
+        });
+      });
+    }
+    function applyCardTransform(el, x, y) {
+      el.style.transform = `translate3d(${x.toFixed(2)}px, ${y.toFixed(2)}px, 0)`;
+    }
+
+    // =========================================================================
+    // 4. DEVICE INSPECTOR & TABS
+    // =========================================================================
+    function openInspector(id) {
+      state.selectedDeviceId = id;
+      const backdrop = document.getElementById('inspectorBackdrop');
+      backdrop.classList.add('open');
+      backdrop.style.opacity = '1';
+      sheetScale.snap(0.95);
+      sheetScale.setTarget(1, 'soft');
+      renderInspectorHeader();
+      renderInspectorBody();
+      requestAnimationFrame(() => positionTabGlider(state.inspectorTab));
+
+      const dev = state.devices.find(d => d.id === id);
+      if (dev && dev.status === 'online') {
+        deepInspectActive();
+      }
+    }
+
+    function closeInspector() {
+      const backdrop = document.getElementById('inspectorBackdrop');
+      backdrop.style.opacity = '0';
+      setTimeout(() => { backdrop.classList.remove('open'); }, 150);
+      state.selectedDeviceId = null;
+    }
+
+    function switchInspTab(tab) {
+      state.inspectorTab = tab;
+      document.querySelectorAll('#inspTabBar .tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+      positionTabGlider(tab);
+      renderInspectorBody();
+    }
+
+    function positionTabGlider(tab) {
+      const btn = document.querySelector(`#inspTabBar .tab-btn[data-tab="${tab}"]`);
+      if (btn) {
+        tabX.setTarget(btn.offsetLeft - 6, 'lead');
+        tabW.setTarget(btn.offsetWidth, 'trail');
+      }
+    }
+
+    function renderInspectorHeader() {
+      const dev = state.devices.find(d => d.id === state.selectedDeviceId);
+      if (!dev) return;
+      document.getElementById('inspTitle').textContent = dev.customAlias || dev.friendlyName || dev.model;
+      const stEl = document.getElementById('inspStatus');
+      stEl.className = `status-pill ${dev.status}`;
+      stEl.textContent = dev.status === 'online' ? 'Online' : (dev.status === 'unauthorized' ? 'Unauthorized' : 'Offline · Cached');
+      document.getElementById('inspMeta').textContent = `${dev.manufacturer} ${dev.model} · Serial ${dev.serial} · ${dev.ip}:${dev.port}`;
+    }
+
+    async function deepInspectActive() {
+      const id = state.selectedDeviceId;
+      if (!id) return;
+      const btn = document.getElementById('refreshSpecsBtn');
+      btn.textContent = 'Probing…';
+      try {
+        const res = await fetch(`/api/devices/${encodeURIComponent(id)}/inspect`, { method: 'POST' });
+        if (res.ok) {
+          const updated = await res.json();
+          const idx = state.devices.findIndex(d => d.id === id);
+          if (idx >= 0) state.devices[idx] = updated;
+          renderDevices();
+          renderInspectorHeader();
+          renderInspectorBody();
+        }
+      } finally {
+        btn.textContent = 'Refresh Info';
+      }
+    }
+
+    function renderInspectorBody() {
+      renderInspectorHeader();
+      const dev = state.devices.find(d => d.id === state.selectedDeviceId);
+      const body = document.getElementById('inspBody');
+      if (!dev) return;
+      const s = dev.specs;
+
+      if (!s) {
+        body.innerHTML = `<div class="spec-box" style="padding:24px; text-align:center;">
+          <div style="font-weight:700;">No cached hardware profile yet</div>
+          <div style="font-size:12px; color:var(--text-secondary); margin-top:4px;">${dev.status === 'online' ? 'Probing device hardware & software info…' : 'Connect this TV over ADB once to inspect and cache all hardware & software specs.'}</div>
+        </div>`;
+        return;
+      }
+
+      if (state.inspectorTab === 'overview') {
+        body.innerHTML = `
+          <div class="spec-grid">
+            ${specTile('Android OS', `Android ${s.androidVersion || '?'} (API ${s.sdkInt || '?'})`)}
+            ${specTile('Security Patch', s.securityPatch || 'N/A')}
+            ${specTile('Widevine DRM', s.widevineLevel || 'Unknown')}
+            ${specTile('Build ID', s.buildId || 'N/A')}
+            ${specTile('CPU Architecture', `${s.primaryAbi || '?'} · ${(s.supportedAbis || []).join(', ')}`)}
+            ${specTile('Uptime', s.uptimeLabel || 'N/A')}
+            ${specTile('SELinux / Boot', `${s.selinux || '?'} · ${s.verifiedBoot || 'normal'}`)}
+            ${specTile('Codename / Board', `${s.deviceCodename || '?'} / ${s.board || '?'}`)}
+          </div>
+          <div class="spec-box" style="margin-bottom:12px;">
+            <div class="spec-k">Kernel Version</div>
+            <div class="spec-v mono" style="font-size:11.5px; font-weight:500;">${esc(s.kernel || 'N/A')}</div>
+          </div>
+          <div class="spec-box" style="margin-bottom:14px;">
+            <div class="spec-k">Build Fingerprint</div>
+            <div class="spec-v mono" style="font-size:11.5px; font-weight:500;">${esc(s.fingerprint || 'N/A')}</div>
+          </div>
+          ${dev.status === 'online' ? `
+            <div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+              <button class="btn hold-btn btn-danger" onpointerdown="startHold(this, () => rebootDevice('${esc(dev.id)}'))" onpointerup="cancelHold(this)" onpointerleave="cancelHold(this)">
+                <span class="hold-fill"></span>
+                <span>Hold to Reboot Device</span>
+              </button>
+              <button class="btn btn-sm" onclick="forgetDevice('${esc(dev.id)}')">Forget Saved Device</button>
+            </div>
+          ` : `<button class="btn btn-sm btn-danger" onclick="forgetDevice('${esc(dev.id)}')">Forget Saved Device</button>`}
+        `;
+      } else if (state.inspectorTab === 'hardware') {
+        const ramPct = s.ramTotalMb ? Math.round((s.ramUsedMb / s.ramTotalMb) * 100) : 0;
+        const storPct = s.storageInternalTotalGb ? Math.round((s.storageInternalUsedGb / s.storageInternalTotalGb) * 100) : 0;
+        body.innerHTML = `
+          <div class="spec-grid">
+            ${specTile('SoC / Platform', s.socPlatform || s.cpuModel || 'N/A')}
+            ${specTile('CPU Processor', s.cpuModel || 'N/A')}
+            ${specTile('CPU Cores & Clocks', `${s.cpuCores || '?'} cores · ${s.cpuMinMhz || '?'}–${s.cpuMaxMhz || '?'} MHz (Now ${s.cpuCurMhz || '?'} MHz)`)}
+            ${specTile('GPU Renderer', `${s.gpuVendor ? s.gpuVendor + ' · ' : ''}${s.gpuRenderer || 'N/A'}`)}
+            ${specTile('Graphics API', `${s.glesVersion || 'OpenGL ES'} · Vulkan: ${s.vulkanSupported ? 'Supported' : 'No'}`)}
+            ${specTile('ZRAM Swap', `${s.zramSwapTotalMb || 0} MB`)}
+          </div>
+          <div class="spec-grid" style="grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));">
+            <div class="spec-box">
+              <div class="spec-k">System Memory (RAM)</div>
+              <div class="spec-v tnum">${s.ramUsedMb} MB used / ${s.ramTotalMb} MB total (${s.ramAvailableMb} MB free)</div>
+              <div class="meter-bar"><div class="meter-fill" style="width:${ramPct}%;"></div></div>
+            </div>
+            <div class="spec-box">
+              <div class="spec-k">Internal Storage (/data)</div>
+              <div class="spec-v tnum">${s.storageInternalUsedGb} GB used / ${s.storageInternalTotalGb} GB total (${s.storageInternalFreeGb} GB free)</div>
+              <div class="meter-bar"><div class="meter-fill" style="width:${storPct}%; background:var(--teal);"></div></div>
+            </div>
+          </div>
+          ${s.thermals && s.thermals.length ? `
+            <div class="spec-k" style="margin:12px 0 8px;">Thermal Sensors</div>
+            <div class="chip-row">${s.thermals.map(t => `<span class="chip tnum ${t.tempC > 75 ? 'warn' : ''}">${esc(t.zone)}: ${t.tempC}°C</span>`).join('')}</div>
+          ` : ''}
+          ${s.cpuFeatures ? `
+            <div class="spec-box" style="margin-top:14px;">
+              <div class="spec-k">CPU Instruction Features</div>
+              <div class="spec-v mono" style="font-size:11px; font-weight:500;">${esc(s.cpuFeatures)}</div>
+            </div>
+          ` : ''}
+        `;
+      } else if (state.inspectorTab === 'media') {
+        body.innerHTML = `
+          <div class="spec-grid">
+            ${specTile('Display Resolution', `${s.displayWidth || '?'} × ${s.displayHeight || '?'}`)}
+            ${specTile('Density / DPI', `${s.displayDensityDpi || '?'} dpi`)}
+            ${specTile('Active Refresh Rate', s.currentRefreshHz ? `${s.currentRefreshHz} Hz` : 'N/A')}
+            ${specTile('Widevine Security', s.widevineLevel || 'Unknown')}
+          </div>
+          <div class="spec-box" style="margin-bottom:12px;">
+            <div class="spec-k" style="margin-bottom:8px;">HDR Capabilities</div>
+            <div class="chip-row">${(s.hdrCapabilities && s.hdrCapabilities.length) ? s.hdrCapabilities.map(h => `<span class="chip teal">${esc(h)}</span>`).join('') : '<span class="chip">SDR Only / Not Reported</span>'}</div>
+          </div>
+          <div class="spec-box" style="margin-bottom:12px;">
+            <div class="spec-k" style="margin-bottom:8px;">HDMI & Audio Bitstream Support</div>
+            <div class="chip-row">${(s.audioBitstreamFormats && s.audioBitstreamFormats.length) ? s.audioBitstreamFormats.map(f => `<span class="chip good">${esc(f)}</span>`).join('') : '<span class="chip">PCM Stereo</span>'}</div>
+          </div>
+          ${s.supportedModes && s.supportedModes.length ? `
+            <div class="spec-box" style="margin-bottom:12px;">
+              <div class="spec-k" style="margin-bottom:8px;">Supported Display Modes</div>
+              <div class="chip-row">${s.supportedModes.map(m => `<span class="chip tnum">${esc(m)}</span>`).join('')}</div>
+            </div>
+          ` : ''}
+          ${s.hardwareVideoDecoders && s.hardwareVideoDecoders.length ? `
+            <div class="spec-box">
+              <div class="spec-k" style="margin-bottom:8px;">Hardware Video Decoders</div>
+              <div class="chip-row">${s.hardwareVideoDecoders.map(c => `<span class="chip mono">${esc(c)}</span>`).join('')}</div>
+            </div>
+          ` : ''}
+        `;
+      } else if (state.inspectorTab === 'network') {
+        const propsEntries = Object.entries(s.keyProps || {});
+        body.innerHTML = `
+          <div class="spec-grid">
+            ${specTile('Interface', s.networkInterface || 'Network')}
+            ${specTile('Wi-Fi SSID', s.wifiSsid || 'N/A')}
+            ${specTile('Signal Strength (RSSI)', s.wifiRssiDbm != null ? `${s.wifiRssiDbm} dBm` : 'N/A')}
+            ${specTile('Link Speed & Band', `${s.wifiLinkMbps ? s.wifiLinkMbps + ' Mbps' : 'N/A'} ${s.wifiFreqMhz ? '· ' + (s.wifiFreqMhz > 4900 ? '5/6 GHz' : '2.4 GHz') + ' (' + s.wifiFreqMhz + ' MHz)' : ''}`)}
+            ${specTile('MAC Address', s.macAddress || 'Protected / N/A')}
+            ${specTile('DNS Servers', (s.dnsServers && s.dnsServers.length) ? s.dnsServers.join(', ') : 'Auto DHCP')}
+            ${specTile('Power Source', s.powerSource || 'AC / USB')}
+          </div>
+          <div class="spec-k" style="margin:14px 0 8px;">System Properties (${propsEntries.length})</div>
+          <div style="display:flex; flex-direction:column; gap:5px;">
+            ${propsEntries.map(([k, v]) => `
+              <div class="spec-box" style="display:flex; justify-content:space-between; gap:12px; padding:8px 12px;">
+                <span class="mono" style="font-size:11.5px; color:var(--text-secondary);">${esc(k)}</span>
+                <span class="mono" style="font-size:11.5px; font-weight:600; text-align:right;">${esc(v)}</span>
+              </div>
+            `).join('')}
+          </div>
+        `;
+      } else if (state.inspectorTab === 'apps') {
+        const apps = (s.installedApps || []).filter(a => {
+          if (!state.appFilter) return true;
+          const q = state.appFilter.toLowerCase();
+          return a.label.toLowerCase().includes(q) || a.packageName.toLowerCase().includes(q);
+        });
+        body.innerHTML = `
+          <div style="display:flex; gap:10px; align-items:center; justify-content:space-between; margin-bottom:12px; flex-wrap:wrap;">
+            <input class="input" placeholder="Search Stremio, Nuvio, BitChord, VyseTV, VaultIndex…" value="${esc(state.appFilter)}" oninput="state.appFilter=this.value; renderInspectorBody();" style="flex:1; min-width:220px;" />
+            <span class="chip tnum">${apps.length} user apps</span>
+          </div>
+          ${apps.map(a => `
+            <div class="apk-row">
+              <div class="apk-icon">${esc(a.label.slice(0,2).toUpperCase())}</div>
+              <div style="flex:1; min-width:160px;">
+                <div style="font-weight:700; font-size:13.5px;">${esc(a.label)}</div>
+                <div class="mono" style="font-size:11px; color:var(--text-secondary);">
+                  ${esc(a.packageName)} ${a.versionName ? '· v' + esc(a.versionName) : ''} ${a.versionCode ? '(' + a.versionCode + ')' : ''}
+                </div>
+              </div>
+              ${dev.status === 'online' ? `
+                <button class="btn btn-sm btn-primary" onclick="launchApp('${esc(dev.id)}', '${esc(a.packageName)}')">Launch</button>
+                <button class="btn btn-sm hold-btn btn-danger" onpointerdown="startHold(this, () => uninstallApp('${esc(dev.id)}', '${esc(a.packageName)}'))" onpointerup="cancelHold(this)" onpointerleave="cancelHold(this)">
+                  <span class="hold-fill"></span>
+                  <span>Hold Uninstall</span>
+                </button>
+              ` : ''}
+            </div>
+          `).join('')}
+        `;
+      } else if (state.inspectorTab === 'remote') {
+        const installedMap = new Map((s.installedApps || []).map(a => [a.packageName, a]));
+        body.innerHTML = `
+          <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap:16px;">
+            <div class="spec-box" style="padding:14px;">
+              <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+                <span class="spec-k">Live Screen & D-Pad Control</span>
+                ${dev.status === 'online' ? `<button class="btn btn-sm" onclick="reloadScreenshot('${esc(dev.id)}')">Grab Screen</button>` : ''}
+              </div>
+              ${dev.status === 'online' ? `
+                <img id="liveScreenImg" src="/api/devices/${encodeURIComponent(dev.id)}/screenshot?t=${Date.now()}" alt="Device Screen" style="width:100%; border-radius:var(--r-sm); background:#000; aspect-ratio:16/9; object-fit:contain; margin-bottom:12px;" />
+                <div class="dpad-wrap">
+                  <div></div><button class="dpad-btn" onclick="sendKey('${esc(dev.id)}', 19)">▲</button><div></div>
+                  <button class="dpad-btn" onclick="sendKey('${esc(dev.id)}', 21)">◀</button>
+                  <button class="dpad-btn ok" onclick="sendKey('${esc(dev.id)}', 23)">OK</button>
+                  <button class="dpad-btn" onclick="sendKey('${esc(dev.id)}', 22)">▶</button>
+                  <button class="dpad-btn" onclick="sendKey('${esc(dev.id)}', 4)" style="font-size:11px;">Back</button>
+                  <button class="dpad-btn" onclick="sendKey('${esc(dev.id)}', 20)">▼</button>
+                  <button class="dpad-btn" onclick="sendKey('${esc(dev.id)}', 3)" style="font-size:11px;">Home</button>
+                </div>
+              ` : '<div style="font-size:12px; color:var(--text-muted); padding:20px 0;">Connect device to control & view screen.</div>'}
+            </div>
+
+            <div class="spec-box" style="padding:14px;">
+              <div class="spec-k" style="margin-bottom:10px;">1-Click Push / Update to This Device</div>
+              ${state.apks.map(apk => {
+                const inst = installedMap.get(apk.packageName);
+                const statusChip = inst
+                  ? (apk.versionCode > inst.versionCode ? `<span class="chip good">Update v${esc(apk.versionName)}</span>` : `<span class="chip">Installed v${esc(inst.versionName || '?')}</span>`)
+                  : `<span class="chip accent">Ready</span>`;
+                return `
+                  <div class="apk-row" style="padding:9px 11px; margin-bottom:7px;">
+                    <div style="flex:1; min-width:130px;">
+                      <div style="font-weight:700; font-size:12.5px;">${esc(apk.appName)}</div>
+                      <div class="mono" style="font-size:10.5px; color:var(--text-secondary);">v${esc(apk.versionName || '?')} · ${formatBytes(apk.sizeBytes)}</div>
+                    </div>
+                    ${statusChip}
+                    ${dev.status === 'online' ? `<button class="btn btn-sm btn-primary" onclick="pushApk(['${esc(dev.id)}'], '${esc(apk.id)}')">Push</button>` : ''}
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </div>
+        `;
+      }
+    }
+
+    function specTile(k, v) {
+      return `<div class="spec-box"><div class="spec-k">${esc(k)}</div><div class="spec-v tnum">${esc(v)}</div></div>`;
+    }
+
+    // =========================================================================
+    // 5. UNIVERSAL APK HUB (STREMIO, NUVIO, BITCHORD, VYSETV, VAULTINDEX...)
+    // =========================================================================
+    function renderBatchTargets() {
+      const container = document.getElementById('batchTargetChips');
+      if (!container) return;
+      const online = state.devices.filter(d => d.status === 'online');
+      if (!online.length) {
+        container.innerHTML = `<span class="chip">No online TVs connected right now — connect TVs to batch push.</span>`;
+        return;
+      }
+      container.innerHTML = online.map(d => {
+        const active = state.selectedPushTargets.has(d.id);
+        const name = d.customAlias || d.friendlyName;
+        return `<button class="btn btn-sm ${active ? 'btn-primary' : ''}" onclick="togglePushTarget('${esc(d.id)}')">${active ? '✓ ' : ''}${esc(name)}</button>`;
+      }).join('');
+    }
+
+    function togglePushTarget(id) {
+      if (state.selectedPushTargets.has(id)) state.selectedPushTargets.delete(id);
+      else state.selectedPushTargets.add(id);
+      renderBatchTargets();
+    }
+    function selectAllOnlineForPush(all) {
+      state.selectedPushTargets.clear();
+      if (all) state.devices.filter(d => d.status === 'online').forEach(d => state.selectedPushTargets.add(d.id));
+      renderBatchTargets();
+    }
+
+    function renderApks() {
+      updateNavCounts();
+      const q = (document.getElementById('apkFilterInput')?.value || '').trim().toLowerCase();
+      const list = state.apks.filter(a => !q || a.appName.toLowerCase().includes(q) || a.fileName.toLowerCase().includes(q) || a.packageName.toLowerCase().includes(q));
+      document.getElementById('apkTotalLabel').textContent = list.length;
+      const el = document.getElementById('apkList');
+      if (!list.length) {
+        el.innerHTML = `<div class="spec-box" style="padding:20px; text-align:center;">No matching APKs. Drag & drop any .apk above or paste a URL!</div>`;
+        return;
+      }
+      const onlineCount = state.devices.filter(d => d.status === 'online').length;
+      el.innerHTML = list.map(a => `
+        <div class="apk-row">
+          <div class="apk-icon">${esc(a.appName.slice(0,2).toUpperCase())}</div>
+          <div style="flex:1; min-width:220px;">
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+              <span style="font-weight:700; font-size:14px;">${esc(a.appName)}</span>
+              ${a.versionName ? `<span class="chip accent tnum">v${esc(a.versionName)}</span>` : ''}
+              ${a.abis && a.abis.length ? a.abis.map(abi => `<span class="chip mono">${esc(abi)}</span>`).join('') : ''}
+              <span class="chip">${esc(a.sourceDir)}</span>
+            </div>
+            <div class="mono" style="font-size:11px; color:var(--text-secondary); margin-top:3px;">
+              ${esc(a.packageName || a.fileName)} · ${formatBytes(a.sizeBytes)} · ${esc(a.fileName)}
+            </div>
+          </div>
+          <button class="btn btn-primary btn-sm" ${onlineCount === 0 ? 'disabled style="opacity:0.5;cursor:not-allowed;"' : ''} onclick="pushApkToSelected('${esc(a.id)}')">
+            Push / Update (${state.selectedPushTargets.size})
+          </button>
+        </div>
+      `).join('');
+    }
+
+    async function pushApkToSelected(apkId) {
+      const ids = Array.from(state.selectedPushTargets);
+      if (!ids.length) { showMorph('Select at least one online target device above', 2600); return; }
+      await pushApk(ids, apkId);
+    }
+
+    async function pushApk(deviceIds, apkId) {
+      showMorph(`Installing APK across ${deviceIds.length} device(s)…`);
+      const res = await fetch('/api/install', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ apkId, deviceIds }),
+      });
+      const data = await res.json();
+      if (data.results) {
+        const okCount = data.results.filter(r => r.success).length;
+        showMorph(`Completed: ${okCount}/${data.results.length} succeeded`, 3600);
+      } else {
+        showMorph(data.error || 'Install failed', 3200);
+      }
+    }
+
+    async function uploadApkFiles(files) {
+      if (!files || !files.length) return;
+      const fd = new FormData();
+      for (const f of files) fd.append('file', f);
+      showMorph(`Uploading ${files.length} APK(s)…`);
+      const res = await fetch('/api/apks/upload', { method: 'POST', body: fd });
+      const data = await res.json();
+      if (res.ok) {
+        state.apks = data.apks || [];
+        renderApks();
+        showMorph(`Added ${(data.saved || []).join(', ')} to APK Library`, 3000);
+      } else {
+        showMorph(data.error || 'Upload failed', 3000);
+      }
+    }
+
+    async function fetchApkFromUrl() {
+      const url = document.getElementById('apkUrlInput').value.trim();
+      if (!url) return;
+      showMorph('Downloading APK into library…');
+      const res = await fetch('/api/apks/fetch-url', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ url }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        state.apks = data.apks || [];
+        document.getElementById('apkUrlInput').value = '';
+        renderApks();
+        showMorph(`Saved ${data.saved} into APK Library`, 3000);
+      } else {
+        showMorph(data.error || 'Failed fetching URL', 3200);
+      }
+    }
+
+    async function refreshApks() {
+      const res = await fetch('/api/apks');
+      state.apks = await res.json();
+      renderApks();
+      showMorph(`Indexed ${state.apks.length} APKs`, 2000);
+    }
+
+    // Drag & drop APK upload anywhere on dropzone
+    const dz = document.getElementById('apkDropZone');
+    ['dragenter', 'dragover'].forEach(ev => dz.addEventListener(ev, (e) => { e.preventDefault(); dz.classList.add('dragover'); }));
+    ['dragleave', 'drop'].forEach(ev => dz.addEventListener(ev, (e) => { e.preventDefault(); dz.classList.remove('dragover'); }));
+    dz.addEventListener('drop', (e) => uploadApkFiles(e.dataTransfer.files));
+
+    // =========================================================================
+    // 6. ACTIONS: SCAN, PAIR, REMOTE, REBOOT, HOLD-TO-CONFIRM, ⌘K PALETTE
+    // =========================================================================
+    async function triggerScan() {
+      showMorph('Sweeping home LAN & ADB ports…');
+      const res = await fetch('/api/scan', { method: 'POST' });
+      state.devices = await res.json();
+      for (const d of state.devices) if (d.status === 'online') state.selectedPushTargets.add(d.id);
+      renderAll();
+    }
+
+    function openPairDialog() {
+      switchView('pair');
+      setTimeout(() => document.getElementById('manualHostInput').focus(), 40);
+    }
+
+    async function connectManualHost() {
+      const host = document.getElementById('manualHostInput').value.trim();
+      if (!host) return;
+      showMorph(`Connecting to ${host}…`);
+      const res = await fetch('/api/connect', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ host }),
+      });
+      const data = await res.json();
+      if (res.ok) {
+        state.devices = data.devices || state.devices;
+        renderAll();
+        showMorph(data.message || `Connected ${host}`, 3200);
+      } else {
+        showMorph(data.error || 'Connection failed', 3200);
+      }
+    }
+
+    async function renameActiveDevice() {
+      const dev = state.devices.find(d => d.id === state.selectedDeviceId);
+      if (!dev) return;
+      const next = prompt('Friendly device name (e.g. Living Room Jio STB):', dev.customAlias || dev.friendlyName);
+      if (next === null) return;
+      const res = await fetch(`/api/devices/${encodeURIComponent(dev.id)}/alias`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ alias: next }),
+      });
+      if (res.ok) {
+        const updated = await res.json();
+        const idx = state.devices.findIndex(d => d.id === dev.id);
+        if (idx >= 0) state.devices[idx] = updated;
+        renderAll();
+        renderInspectorHeader();
+      }
+    }
+
+    async function forgetDevice(id) {
+      await fetch(`/api/devices/${encodeURIComponent(id)}/forget`, { method: 'POST' });
+      state.devices = state.devices.filter(d => d.id !== id);
+      closeInspector();
+      renderAll();
+    }
+
+    async function sendKey(id, keycode) {
+      await fetch(`/api/devices/${encodeURIComponent(id)}/keyevent`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ keycode }),
+      });
+      setTimeout(() => reloadScreenshot(id), 450);
+    }
+
+    function reloadScreenshot(id) {
+      const img = document.getElementById('liveScreenImg');
+      if (img) img.src = `/api/devices/${encodeURIComponent(id)}/screenshot?t=${Date.now()}`;
+    }
+
+    async function launchApp(id, packageName) {
+      showMorph(`Launching ${packageName}…`, 1800);
+      await fetch(`/api/devices/${encodeURIComponent(id)}/app/launch`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ packageName }),
+      });
+    }
+
+    async function uninstallApp(id, packageName) {
+      showMorph(`Uninstalling ${packageName}…`);
+      const res = await fetch(`/api/devices/${encodeURIComponent(id)}/app/uninstall`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ packageName }),
+      });
+      if (res.ok) showMorph(`Uninstalled ${packageName}`, 2400);
+    }
+
+    async function rebootDevice(id) {
+      showMorph('Sending reboot command…', 2500);
+      await fetch(`/api/devices/${encodeURIComponent(id)}/reboot`, { method: 'POST' });
+    }
+
+    // Hold-to-Confirm (~650ms)
+    function startHold(btn, onConfirm) {
+      const fill = btn.querySelector('.hold-fill');
+      let start = performance.now();
+      btn._holding = true;
+      function frame(now) {
+        if (!btn._holding) return;
+        const p = Math.min(1, (now - start) / 650);
+        if (fill) fill.style.transform = `scaleX(${p.toFixed(3)})`;
+        if (p >= 1) {
+          btn._holding = false;
+          if (fill) fill.style.transform = 'scaleX(0)';
+          onConfirm();
+        } else {
+          requestAnimationFrame(frame);
+        }
+      }
+      requestAnimationFrame(frame);
+    }
+    function cancelHold(btn) {
+      btn._holding = false;
+      const fill = btn.querySelector('.hold-fill');
+      if (fill) fill.style.transform = 'scaleX(0)';
+    }
+
+    // ⌘K Command Palette
+    function openPalette() {
+      const b = document.getElementById('paletteBackdrop');
+      b.classList.add('open');
+      const inp = document.getElementById('paletteInput');
+      inp.value = '';
+      renderPalette();
+      setTimeout(() => inp.focus(), 20);
+    }
+    function closePalette() {
+      document.getElementById('paletteBackdrop').classList.remove('open');
+    }
+    function renderPalette() {
+      const q = document.getElementById('paletteInput').value.trim().toLowerCase();
+      const cmds = [
+        { title: 'Sync / Scan Home ADB Devices', badge: 'SCAN', act: () => triggerScan() },
+        { title: 'Open Universal APK Library (Stremio, Nuvio, BitChord…)', badge: 'APKS', act: () => switchView('apks') },
+        { title: `Switch Theme (${state.theme === 'dark' ? 'Daylight Paper' : 'Studio Dark'})`, badge: 'THEME', act: () => toggleTheme() },
+        ...state.devices.map(d => ({
+          title: `Inspect: ${d.customAlias || d.friendlyName} (${d.ip})`,
+          badge: d.status.toUpperCase(),
+          act: () => openInspector(d.id),
+        })),
+        ...state.apks.slice(0, 8).map(a => ({
+          title: `Push APK: ${a.appName} v${a.versionName || '?'} → Selected TVs`,
+          badge: 'PUSH',
+          act: () => { switchView('apks'); pushApkToSelected(a.id); },
+        })),
+      ].filter(c => !q || c.title.toLowerCase().includes(q) || c.badge.toLowerCase().includes(q));
+
+      const list = document.getElementById('paletteList');
+      list.innerHTML = cmds.slice(0, 12).map((c, idx) => `
+        <button class="palette-item ${idx === 0 ? 'active' : ''}" onclick="execPalette(${idx})">
+          <span style="font-size:13px; font-weight:600;">${esc(c.title)}</span>
+          <span class="chip accent">${esc(c.badge)}</span>
+        </button>
+      `).join('');
+      window._paletteCmds = cmds;
+    }
+    function execPalette(idx) {
+      closePalette();
+      if (window._paletteCmds && window._paletteCmds[idx]) window._paletteCmds[idx].act();
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        openPalette();
+      } else if (e.key === 'Escape') {
+        closePalette();
+        closeInspector();
+      } else if (e.key === 'Enter' && document.getElementById('paletteBackdrop').classList.contains('open')) {
+        e.preventDefault();
+        execPalette(0);
+      }
+    });
+
+    // Helpers
+    function esc(s) {
+      return String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    }
+    function formatBytes(b) {
+      if (!b) return '0 B';
+      const u = ['B', 'KB', 'MB', 'GB'];
+      let i = 0, v = b;
+      while (v >= 1024 && i < u.length - 1) { v /= 1024; i++; }
+      return `${v.toFixed(i >= 2 ? 1 : 0)} ${u[i]}`;
+    }
+    function timeAgo(ms) {
+      if (!ms) return 'never';
+      const s = Math.max(0, Math.floor((Date.now() - ms) / 1000));
+      if (s < 60) return `${s}s ago`;
+      if (s < 3600) return `${Math.floor(s / 60)}m ago`;
+      if (s < 86400) return `${Math.floor(s / 3600)}h ago`;
+      return `${Math.floor(s / 86400)}d ago`;
+    }
+
+    window.addEventListener('resize', () => {
+      positionNavPill();
+      if (state.selectedDeviceId) positionTabGlider(state.inspectorTab);
+    });
+
+    init();
+  </script>
+</body>
+</html>
